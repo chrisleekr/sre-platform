@@ -55,21 +55,29 @@ const send = (provider: string, id: string, body: unknown) =>
     headers: { authorization: `Bearer ${fixture.EVENT_TOKEN}`, 'content-type': 'application/json' },
     body: JSON.stringify(body),
   });
+// Postgres returns unordered rows in heap order, which a same-value update can change, so sort by id to compare snapshots by content.
 async function state() {
   return {
     signals: await fixture.admin.db
       .select()
       .from(incidentSignals)
-      .where(eq(incidentSignals.tenantId, fixture.tenantId)),
+      .where(eq(incidentSignals.tenantId, fixture.tenantId))
+      .orderBy(incidentSignals.id),
     intakes: await fixture.admin.db
       .select()
       .from(alertEpisodeIntakes)
-      .where(eq(alertEpisodeIntakes.tenantId, fixture.tenantId)),
+      .where(eq(alertEpisodeIntakes.tenantId, fixture.tenantId))
+      .orderBy(alertEpisodeIntakes.id),
     incidents: await fixture.admin.db
       .select()
       .from(incidents)
-      .where(eq(incidents.tenantId, fixture.tenantId)),
-    jobs: await fixture.admin.db.select().from(jobs).where(eq(jobs.tenantId, fixture.tenantId)),
+      .where(eq(incidents.tenantId, fixture.tenantId))
+      .orderBy(incidents.id),
+    jobs: await fixture.admin.db
+      .select()
+      .from(jobs)
+      .where(eq(jobs.tenantId, fixture.tenantId))
+      .orderBy(jobs.id),
     posts: fixture.postRoot.mock.calls.length,
   };
 }
