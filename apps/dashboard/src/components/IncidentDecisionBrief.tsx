@@ -41,7 +41,7 @@ export function IncidentDecisionBrief({
         ]
   ).filter((id, index, all) => all.indexOf(id) === index);
   const currentStateFull = providerResolved
-    ? 'Resolved from provider signals'
+    ? 'Resolved: the alert cleared'
     : incident.purpose === 'health_check' && ['closed', 'resolved'].includes(incident.status)
       ? 'Health check completed'
       : ((recoveryIsCurrent
@@ -121,12 +121,12 @@ export function IncidentDecisionBrief({
           ? 'border-info-line bg-info-soft text-info'
           : 'border-warning-line bg-warning-soft text-warning';
   const briefContext = providerResolved
-    ? 'Health not independently verified'
+    ? 'Service itself not checked'
     : recoveryIsCurrent
       ? 'Recovery status'
       : incident.trustedAssessmentRunId || incident.rcaSummary
-        ? 'Last trusted assessment'
-        : 'No trusted assessment yet';
+        ? 'Last confirmed finding'
+        : 'Cause not confirmed yet';
   return (
     <section
       className="rounded-lg border border-line-strong bg-surface p-4"

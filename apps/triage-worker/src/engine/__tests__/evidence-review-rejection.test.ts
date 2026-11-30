@@ -189,7 +189,9 @@ test('a rejection without gaps records a fixed open question, not the factual su
     evidence,
     new AbortController().signal,
   );
-  expect(result.nextStep).toBe('Review the preserved evidence before relying on this conclusion.');
+  expect(result.nextStep).toBe(
+    'Read the evidence on the incident page, or ask for a new investigation.',
+  );
   expect(result.detail).toBeUndefined();
   expect(result.reviewGaps).toBeUndefined();
   expect(result.unknowns).toEqual([
@@ -241,7 +243,9 @@ test('more than five gaps are all kept as unknowns and a blank next step falls b
     Array.from({ length: 6 }, (_, index) => `Check ${index}.`),
   );
   expect(result.reviewGaps).toEqual(Array.from({ length: 5 }, (_, index) => `Check ${index}.`));
-  expect(result.nextStep).toBe('Review the preserved evidence before relying on this conclusion.');
+  expect(result.nextStep).toBe(
+    'Read the evidence on the incident page, or ask for a new investigation.',
+  );
 });
 
 const capabilityGap = {

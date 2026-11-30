@@ -46,7 +46,7 @@ Every card is the same shape.
 | **N earlier episodes since** | Present only when this alert has recurred. Counts the earlier episodes and gives the date of the first one |
 | Service, source, channel | Which service, which monitoring tool raised it, which Slack channel it arrived in |
 | **Decision required** | Present only when a person is blocking. Names the decision, the responsible team, and what the platform will do next without you |
-| Assessment | The trusted conclusion, or "No trusted assessment yet" |
+| Assessment | The trusted conclusion, or "Cause not confirmed yet" |
 | Age and workspace link | When it opened, and the way in |
 
 The **Decision required** box is the important one. It never says "look at this"; it names the
@@ -88,8 +88,7 @@ flowchart LR
 Status is changed by people and by a fixed policy, never by the model on its own, and never by
 something said in conversation. An alert clearing is evidence the problem stopped. It is not proof,
 and the incident's resolution policy determines the evidence required before automatic resolution.
-Provider-only resolution is labeled **Resolved from provider signals**, with **Health not independently
-verified**. A historical health assessment does not replace that basis.
+Provider-only resolution is labeled **Resolved: the alert cleared**, with **Service itself not checked**. A historical health assessment does not replace that basis.
 
 **SRE Platform handling** requires a queued or processing incident job, or a scheduled monitoring
 recovery check. A leftover investigation status does not count as active work. A current structured

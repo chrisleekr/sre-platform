@@ -233,7 +233,7 @@ test('triage reflows and evidence navigation preserves the responder context', a
         ).toBe(true);
       }
       await page.goto(`${fixture.url}?recovered=true&queue=true`);
-      await page.getByText('No trusted assessment yet.', { exact: true }).waitFor();
+      await page.getByText('Cause not confirmed yet.', { exact: true }).waitFor();
       await page.getByText('The restart cause remains unproven.', { exact: true }).waitFor();
     }
     await page.goto(fixture.url);
@@ -287,9 +287,9 @@ test('triage reflows and evidence navigation preserves the responder context', a
         document.documentElement.dataset.theme = value;
       }, theme);
       await page
-        .getByRole('heading', { name: 'Resolved from provider signals', exact: true })
+        .getByRole('heading', { name: 'Resolved: the alert cleared', exact: true })
         .waitFor();
-      await page.getByText('Health not independently verified', { exact: true }).waitFor();
+      await page.getByText('Service itself not checked', { exact: true }).waitFor();
       await page.getByText('Impact at last assessment', { exact: true }).waitFor();
       expect(await page.getByText('Recovery verified', { exact: true }).count()).toBe(0);
       for (const [name, width, height] of [
@@ -306,8 +306,8 @@ test('triage reflows and evidence navigation preserves the responder context', a
         });
       }
       await page.goto(`${fixture.url}?provider-resolved=true&queue=true`);
-      await page.getByText('Resolved from provider signals', { exact: true }).waitFor();
-      await page.getByText('Health not independently verified', { exact: true }).waitFor();
+      await page.getByText('Resolved: the alert cleared', { exact: true }).waitFor();
+      await page.getByText('Service itself not checked', { exact: true }).waitFor();
     }
     expect(errors).toEqual([]);
   } finally {

@@ -1,4 +1,9 @@
-import { headlineHypothesis, linkableMentions, type FindingLink } from '@sre/contracts';
+import {
+  headlineHypothesis,
+  linkableMentions,
+  type FindingLink,
+  gapQuestion,
+} from '@sre/contracts';
 import type { InvestigationEvidence, TriageResult } from './types';
 
 const MAX_COMMITS = 8;
@@ -96,7 +101,7 @@ export function providerLinks(
 
 /**
  * The finding text Slack renders: the summary, the leading hypothesis, impact, next step and the
- * first three review gaps. Only commits named here are linked, so a commit named only in a field
+ * first three review gaps as Slack shows them. Only commits named here are linked, so a commit named only in a field
  * Slack hides cannot fill the cap ahead of one a responder sees.
  * @param result - Reviewed engine result.
  */
@@ -108,6 +113,8 @@ export function renderedFindingText(result: TriageResult): string {
     headlineHypothesis(result.rankedHypotheses),
     result.impact,
     result.nextStep,
-    ...(result.reviewGaps ?? []).slice(0, 3),
+    ...(result.reviewGaps ?? [])
+      .slice(0, 3)
+      .map((gap) => (result.outcome === 'blocked_missing_capability' ? gap : gapQuestion(gap))),
   ].join('\n');
 }

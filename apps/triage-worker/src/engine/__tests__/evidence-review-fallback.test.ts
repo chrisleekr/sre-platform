@@ -137,7 +137,7 @@ test('recovery and causal finding citations join the cited set', async () => {
   ).toEqual([citedId, causalId].sort());
 });
 
-test('with nothing cited the budget failure stands and the summary says why', async () => {
+test('with nothing cited the budget failure stands and the unknowns say why', async () => {
   const { generator, prompts } = recording(() => supported);
   const result = await reviewInvestigation(
     generator,
@@ -148,9 +148,7 @@ test('with nothing cited the budget failure stands and the summary says why', as
   expect(prompts).toHaveLength(0);
   expect(result.outcome).toBe('inconclusive');
   const reason = 'Evidence review input budget exceeded; coverage is incomplete.';
-  expect(result.summary).toBe(
-    `Evidence review did not complete: ${reason} The evidence and prior assessment remain available.`,
-  );
+  expect(result.summary).toBe('Could not double-check this result, so it is not shown.');
   expect(result.unknowns?.at(-1)?.question).toBe(reason);
 });
 

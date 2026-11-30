@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test, vi } from 'vitest';
+import { EVIDENCE_REVIEW_INSTRUCTION } from '../evidence-review';
 import {
   buildResumePrompt,
   buildRecoveryPrompt,
@@ -11,6 +12,7 @@ import {
   renderEvidenceBlock,
   renderEvidence,
   EVIDENCE_BLOCK_SEPARATOR,
+  PLAIN_LANGUAGE_INSTRUCTION,
   REASSESS_SYSTEM_PROMPT,
   RECOVERY_SYSTEM_PROMPT,
   TRIAGE_SYSTEM_PROMPT,
@@ -231,6 +233,21 @@ describe('TRIAGE_SYSTEM_PROMPT investigation sequence', () => {
     expect(TRIAGE_SYSTEM_PROMPT).toContain('RSS against the limit, not working set');
     expect(TRIAGE_SYSTEM_PROMPT).toContain('requires deployment history');
     expect(TRIAGE_SYSTEM_PROMPT).toContain('names its risk, validation and rollback');
+  });
+
+  test('every responder-facing prompt carries the plain-language rule and numbered steps', () => {
+    for (const prompt of [TRIAGE_SYSTEM_PROMPT, RECOVERY_SYSTEM_PROMPT, REASSESS_SYSTEM_PROMPT]) {
+      expect(prompt).toContain(PLAIN_LANGUAGE_INSTRUCTION);
+    }
+    expect(TRIAGE_SYSTEM_PROMPT).toContain('nextStep is 1 to 3 numbered steps');
+    expect(TRIAGE_SYSTEM_PROMPT).toContain('asks the open question in plain words first');
+    // Approval cards and corrected values still need exact commands and metric names.
+    expect(PLAIN_LANGUAGE_INSTRUCTION).toContain('in a suggested action');
+  });
+
+  test('the evidence reviewer writes plain-language gaps', () => {
+    expect(EVIDENCE_REVIEW_INSTRUCTION).toContain(PLAIN_LANGUAGE_INSTRUCTION);
+    expect(EVIDENCE_REVIEW_INSTRUCTION).toContain('ask the open question in plain words first');
   });
 
   // the prompt-injection guard enumerates runbook/knowledge-base content (seed + tool)

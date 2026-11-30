@@ -279,7 +279,7 @@ describe('IncidentsList', () => {
     expect(within(row).getByText(/budget exhausted/i)).toBeDefined();
     expect(within(row).getByText(/Investigate · Budget exhausted/i)).toBeDefined();
     expect(within(row).getByText(/New alert episode/i)).toBeDefined();
-    expect(within(row).getByText('Trusted assessment next step:')).toBeDefined();
+    expect(within(row).getByText('Confirmed next step:')).toBeDefined();
     expect(within(row).getByText(/Review the trusted pool-sizing recommendation/)).toBeDefined();
     expect(within(row).queryByText('Next check:')).toBeNull();
   });
@@ -489,8 +489,8 @@ describe('reviewed result provenance', () => {
     expect(
       screen.getByText('The sampled probes disagree; regional impact remains uncertain.'),
     ).toBeTruthy();
-    expect(screen.getByText('No trusted assessment yet.')).toBeTruthy();
-    expect(screen.queryByText('Last trusted assessment')).toBeNull();
+    expect(screen.getByText('Cause not confirmed yet.')).toBeTruthy();
+    expect(screen.queryByText('Last confirmed finding')).toBeNull();
   });
   test.each([
     ['AI provider rate limit reached.', true],
@@ -506,7 +506,7 @@ describe('reviewed result provenance', () => {
     );
     expect(Boolean(screen.queryByText(/AI provider rate limit reached/i))).toBe(rateLimited);
     expect(screen.queryByText(/secret=abc/)).toBeNull();
-    expect(screen.getByText('No trusted assessment yet.')).toBeTruthy();
+    expect(screen.getByText('Cause not confirmed yet.')).toBeTruthy();
   });
   test('keeps reviewed follow-up separate from retained trusted assessment', () => {
     render(
@@ -524,6 +524,6 @@ describe('reviewed result provenance', () => {
     );
     expect(screen.getByText('Earlier evidence established pool saturation.')).toBeTruthy();
     expect(screen.getByText('The new restart cause remains unknown.')).toBeTruthy();
-    expect(screen.getByText('Last trusted assessment')).toBeTruthy();
+    expect(screen.getByText('Last confirmed finding')).toBeTruthy();
   });
 });

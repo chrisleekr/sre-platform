@@ -16,6 +16,9 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { HubMessage } from './contracts';
 import type { HubStore } from './store';
 
+const PROVIDER_CLEAR_RESOLUTION_TEXT =
+  'Resolved because the alert cleared. The service itself was not checked.';
+
 /** Resolves a root and every active causal symptom while their group locks are held. */
 export async function appendResolvedResponseGroupTx(
   store: HubStore,
@@ -62,7 +65,7 @@ export async function appendResolvedResponseGroupTx(
         kind: 'lifecycle',
         content:
           basis === 'provider_clear'
-            ? 'Incident resolved from authoritative provider signals. Service health was not independently verified.'
+            ? PROVIDER_CLEAR_RESOLUTION_TEXT
             : 'Incident resolved: The causal response group recovered.',
         originSurface: 'automation',
         lifecycleFrom: childTransition.from,
@@ -347,7 +350,7 @@ export async function resolveProviderClearTx(
     rootIncidentId,
     incidentIds,
     root.lifecycleVersion,
-    'Incident resolved from authoritative provider signals. Service health was not independently verified.',
+    PROVIDER_CLEAR_RESOLUTION_TEXT,
     transitionKey,
     'provider_clear',
   );

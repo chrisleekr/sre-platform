@@ -2,6 +2,7 @@ import type { CredentialGetter } from '../../lib/request-credentials';
 import { useMemo } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { postmortemPath } from '../../lib/routes';
+import { findingPromotionLabel } from '../../lib/investigationRuns';
 import { formatAbsoluteTime } from '../../lib/time';
 import { summarizeToolProviders } from '../../lib/toolPresentation';
 import type {
@@ -307,11 +308,7 @@ export function ConversationLog({
                           : 'bg-warning-muted text-warning'
                     }`}
                   >
-                    {m.finding.promotion === 'trusted_assessment'
-                      ? 'Trusted assessment'
-                      : m.finding.promotion === 'conversation_only'
-                        ? 'Conversation update'
-                        : `Not promoted · ${m.finding.promotionReason.replaceAll('_', ' ')}`}
+                    {findingPromotionLabel(m.finding)}
                   </span>
                 )}
                 <span aria-hidden="true">·</span>

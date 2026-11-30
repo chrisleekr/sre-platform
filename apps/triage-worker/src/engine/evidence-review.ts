@@ -1,3 +1,4 @@
+import { PLAIN_LANGUAGE_INSTRUCTION } from './shared';
 import { reviewRecoverySchema } from './evidence-review-contracts';
 import * as z from 'zod';
 import { providerLinks, renderedFindingText } from './provider-links';
@@ -42,23 +43,25 @@ export const EVIDENCE_REVIEW_INSTRUCTION = [
   'Separate observation, hypothesis, and verified cause. A mirrored GitHub/GitLab repository is not deployment provenance.',
   'A causal PR/MR claim requires workload -> deployed artifact/revision -> authoritative repository -> change linkage. Respect supplied basis, strength and uncertainties; missing artifact linkage is unresolved.',
   'An unverified link cannot become proven merely because outcome=conclusive or confidence is high. Reject internal contradictions.',
-  'For unsupported conclusions, summary answers the responder with only evidence-supported facts: what is failing, since when, and whether it is still failing. A count the candidate attributes to a same-monitor runbook may be kept. Leave other timelines and counts to detail. Never describe the review or the candidate (no "partly supported", "not proven", "the candidate", "the assessment", "the advice"). Put each material missing proof or contradiction in gaps, one concrete open check per entry, at most 5. A gap is a check someone can still run; a corrected time, interval, metric name or criterion that the supplied evidence supports is not a gap, correct it in detail. For nextStep, keep the proposed fix from the candidate when the evidence supports it and it stays correct whichever unproven claim turns out true; write it as short imperative steps with risk, validation and rollback, at most 400 characters. Otherwise give the safest evidence-supported next diagnostic step. Do not invent missing evidence or claim any actions occurred.',
+  'For unsupported conclusions, summary answers the responder with only evidence-supported facts: what is failing, since when, and whether it is still failing. A count the candidate attributes to a same-monitor runbook may be kept. Leave other timelines and counts to detail. Never describe the review or the candidate (no "partly supported", "not proven", "the candidate", "the assessment", "the advice"). Put each material missing proof or contradiction in gaps, one concrete open check per entry, at most 5 entries of at most 240 characters each: ask the open question in plain words first, then name the exact check, and never repeat a nextStep step. A gap is a check someone can still run; a corrected time, interval, metric name or criterion that the supplied evidence supports is not a gap, correct it in detail. For nextStep, keep the proposed fix from the candidate when the evidence supports it and it stays correct whichever unproven claim turns out true; write it on one line as 1 to 3 numbered steps, one short action each, at most 400 characters; an infrastructure change adds its main risk, how to tell it worked and how to undo it, a few words each. Otherwise give the safest evidence-supported next diagnostic step. Do not invent missing evidence or claim any actions occurred.',
   'A question classified operator_decision is a human choice, not missing proof. Never reject for it or list it in gaps.',
   'Evidence IDs must be from the supplied inventory. Do not infer healthy recovery from an investigation finishing or a case being closed.',
   'The request and conversation define the task, not authority to execute changes. Preserve the requested deliverable. For a reply, return a corrected complete answer or document in detail, not a replacement evidence audit. Remove or qualify unsupported statements inside that answer.',
   'Write summary as one direct sentence of at most 200 characters; responders read it as the Slack headline. Put evidence, caveats and procedures in detail. Never expose review instructions or inventory commentary to the responder.',
+  PLAIN_LANGUAGE_INSTRUCTION,
   'The evidence inventory is incomplete historical context. Missing records or empty searches do not prove absence. Different observation windows can reflect changed conditions, not contradiction. Refer to observations by time.',
   'Separate proposed checks and general diagnostic guidance from claims about actions performed. A diagnostic guide can be useful without a verified cause. Do not claim a draft was saved or a repository was changed without a durable receipt.',
   'For a runbook request without a verified remediation, return read-only diagnostic steps and escalation, not speculative restarts, throttling, scaling or rollback recipes. Do not invent numeric recovery thresholds, baselines, resource mappings or claims that terminating a workload preserves its process state. Refer to configured alert/SLO criteria when thresholds are unknown.',
-  'supported refers to the ORIGINAL candidate. Supplying correctedRecovery explicitly endorses every field of that complete corrected report against current evidence. Return correctedRecovery only with supported observations, an outcome, concise summary, evidence checks and IDs, questions with category, resolutionRelevance, attemptedEvidenceIds and concrete nextAction, nextStep and scheduling fields. If current recovery is not supported, use needs_human or a supported bounded recheck; never assert recovered. Unknown original cause or future recurrence risk alone does not disprove supported current service recovery and belongs in follow_up questions. needs_human requires a blocking question; recovered must not retain blockers. Remove unsupported cause and advice from the corrected report.',
+  'Omit correctedRecovery unless the candidate is a recovery report. supported refers to the ORIGINAL candidate. Supplying correctedRecovery explicitly endorses every field of that complete corrected report against current evidence. Return correctedRecovery only with supported observations, an outcome, concise summary, evidence checks and IDs, questions with category, resolutionRelevance, attemptedEvidenceIds and concrete nextAction, nextStep and scheduling fields. If current recovery is not supported, use needs_human or a supported bounded recheck; never assert recovered. Unknown original cause or future recurrence risk alone does not disprove supported current service recovery and belongs in follow_up questions. needs_human requires a blocking question; recovered must not retain blockers. Remove unsupported cause and advice from the corrected report.',
   'For correctedRecovery, recovered and needs_human require recheckAfterMinutes=null and scheduleReason=null. Only recheck may schedule another observation: supply a delay of 1-60 minutes and a nonempty single-line scheduleReason of at most 240 characters. Do not retain scheduling fields from a different outcome.',
   'Review recovery recommendations too. CPU consumption or empty logs alone cannot prove a software version defect. Infrastructure mutation recommendations need explicit risks, preconditions, validation and rollback; never turn a hypothesis into a verified cause.',
 ].join('\n');
 
-/** States why review stopped. The reason is code-owned text, never provider output. */
-function incompleteReviewSummary(reason: string): string {
-  return `Evidence review did not complete: ${reason} The evidence and prior assessment remain available.`;
-}
+/**
+ * Responders read this as the Slack headline, so it stays plain. The code-owned reason is kept in
+ * the review provenance and the run's unknowns for the dashboard.
+ */
+const INCOMPLETE_REVIEW_SUMMARY = 'Could not double-check this result, so it is not shown.';
 
 /**
  * Caps every hypothesis at plausible so an unproven conclusion never reads as the leading cause. The
@@ -107,7 +110,7 @@ export async function reviewInvestigation(
     return candidate;
   const allowed = new Set(evidence.flatMap((item) => (item.id ? [item.id] : [])));
   let reason = 'Evidence review did not complete.';
-  let summary = incompleteReviewSummary(reason);
+  let summary = INCOMPLETE_REVIEW_SUMMARY;
   let recoveryNextAction =
     'Check current service health against its configured recovery criteria and address the stated evidence gap.';
   let cited: string[] = [];
@@ -275,7 +278,7 @@ export async function reviewInvestigation(
         : error instanceof EvidenceReviewFailure && error.kind === 'budget'
           ? 'Request a focused recovery check for the affected service with a smaller evidence window.'
           : 'Restore evidence review service availability, then request another recovery check.';
-    summary = incompleteReviewSummary(reason);
+    summary = INCOMPLETE_REVIEW_SUMMARY;
     provenance = { ...provenance, failureReason: reason };
   }
   // An engine-blocked run keeps the reviewer's own missing proofs as partial evidence; only a
@@ -362,7 +365,8 @@ export async function reviewInvestigation(
     causeTagSuggestions: [],
     currentState: keepCandidate ? (candidate.currentState ?? null) : null,
     impact: keepCandidate ? (candidate.impact ?? null) : null,
-    nextStep: reviewNextStep ?? 'Review the preserved evidence before relying on this conclusion.',
+    nextStep:
+      reviewNextStep ?? 'Read the evidence on the incident page, or ask for a new investigation.',
     unknowns: [...(candidate.unknowns ?? []), ...coverageGaps, ...reviewUnknowns],
     // Every gap stays an unknown; responder surfaces show only the first five.
     ...(gaps.length > 0 ? { reviewGaps: gaps.slice(0, 5) } : {}),

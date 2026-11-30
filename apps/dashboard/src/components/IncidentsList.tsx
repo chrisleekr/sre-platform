@@ -33,7 +33,7 @@ function lifecycleLabel(incident: Incident): string {
     return incident.requiresHumanAttention ? 'Needs human' : 'SRE Platform handling';
   if (incident.status === 'mitigated') return 'Mitigated';
   if (incident.status === 'resolved' && incident.resolutionBasis === 'provider_clear')
-    return 'Resolved from provider signals';
+    return 'Resolved: the alert cleared';
   if (incident.status === 'resolved') return 'Resolved';
   if (incident.status === 'closed') return 'Closed';
   return incident.status;
@@ -57,7 +57,7 @@ const attentionReasonLabel: Record<NonNullable<Incident['attentionReason']>, str
 };
 
 function signalLabel(incident: Incident): string | null {
-  if (incident.resolutionBasis === 'provider_clear') return 'Health not independently verified';
+  if (incident.resolutionBasis === 'provider_clear') return 'Service itself not checked';
   if (incident.signalCount === undefined) return null;
   if (incident.alertSource === 'manual' && incident.signalCount === 0) return null;
   if (incident.signalCount === 0) return 'Signal tracking unavailable';
@@ -324,14 +324,14 @@ export function IncidentsList({ incidents }: { incidents: Incident[] }) {
                 {incident.rcaSummary ? (
                   <div className="rounded-md bg-surface-subtle p-3">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
-                      Last trusted assessment
+                      Last confirmed finding
                     </p>
                     <p className="mt-1 break-words text-sm leading-5 text-ink-secondary">
                       {excerpt(incident.rcaSummary)}
                     </p>
                   </div>
                 ) : (
-                  <p className="text-sm text-ink-muted">No trusted assessment yet.</p>
+                  <p className="text-sm text-ink-muted">Cause not confirmed yet.</p>
                 )}
 
                 <InvestigationResult run={incident.latestInvestigationRun} compact />
@@ -352,7 +352,7 @@ export function IncidentsList({ incidents }: { incidents: Incident[] }) {
                     <span className="font-semibold">
                       {incident.latestInvestigationRun?.outcome &&
                       incident.latestInvestigationRun.outcome !== 'conclusive'
-                        ? 'Trusted assessment next step:'
+                        ? 'Confirmed next step:'
                         : 'Next check:'}
                     </span>{' '}
                     {excerpt(incident.nextStep, 220)}

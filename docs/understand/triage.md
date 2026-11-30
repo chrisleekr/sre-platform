@@ -164,8 +164,8 @@ An alert clearing records what its provider reported. It does not independently 
 or decide ownership. Each incident records the criterion required for operational resolution:
 
 - **Provider signals clear** accepts authoritative provider recovery for every signal in the response
-  group. It resolves without an AI investigation and records **Resolved from provider signals** and
-  **Health not independently verified**.
+  group. It resolves without an AI investigation and records **Resolved: the alert cleared** and
+  **Service itself not checked**.
 - **Verified recovery** requires every signal to be clear, fresh cited health evidence, and no
   pending approval. It can verify operator-corrected or legacy clears. A strict member makes the
   complete response group follow this criterion.

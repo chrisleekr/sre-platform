@@ -255,7 +255,7 @@ describe('makeSlackPoster', () => {
     );
 
     const text = calls[0]!.body.text as string;
-    expect(text).toContain('Conclusion: Pool saturation explains the errors.');
+    expect(text).toMatch(/^🤖 Pool saturation explains the errors\./);
     expect(text).not.toContain('Full investigation detail');
     expect(text).toContain('Full response in the incident.');
     expect(text).toContain('<https://app.example.com/incidents/i1|Open incident>');

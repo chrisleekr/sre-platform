@@ -133,8 +133,7 @@ test('an oversized review fails closed without claiming semantic contradiction d
   expect(script).not.toHaveBeenCalled();
   expect(result).toMatchObject({
     outcome: 'inconclusive',
-    summary:
-      'Evidence review did not complete: Evidence review input budget exceeded; coverage is incomplete. The evidence and prior assessment remain available.',
+    summary: 'Could not double-check this result, so it is not shown.',
     evidenceReceipts: candidate.evidenceReceipts,
   });
 });

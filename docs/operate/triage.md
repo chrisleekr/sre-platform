@@ -104,8 +104,7 @@ and the fix stays correct whichever open question resolves; otherwise it is the 
 step. Without a reviewer step, the next step asks the responder to review the preserved evidence
 before relying on the conclusion.
 
-Any inconclusive finding posts to Slack as **Unverified**, with its likely cause, impact, next step,
-and up to three open checks on labelled lines. See [Slack](slack.md#what-reaches-slack-and-what-does-not).
+Any inconclusive finding posts to Slack with its likely cause, impact, next step, and up to three open questions in labelled sections. See [Slack](slack.md#what-reaches-slack-and-what-does-not).
 
 Reviewer text longer than its limit is cut at the last complete sentence for short fields, such as
 the summary, an open check, or the next step, when that keeps most of the text. Otherwise, and for
@@ -116,7 +115,8 @@ long fields, it is cut and marked with an ellipsis.
 An incomplete review means the platform could not verify the assessment. It does not prove that
 the service is still unhealthy or that the evidence contradicts recovery. The incident stays open,
 retains the prior trusted assessment, and shows the current review blocker with a next action. The
-summary starts with "Evidence review did not complete" and states the blocker.
+summary reads "Could not double-check this result, so it is not shown." The blocker is listed under
+the run's open questions.
 
 Large evidence records are reviewed in bounded slices before a final assessment. Slice notes retain
 observation times, units, uncertainty, and conflicting facts, and may cite any record admitted to the
