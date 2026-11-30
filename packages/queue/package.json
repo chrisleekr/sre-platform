@@ -9,7 +9,7 @@
     "@sre/contracts": "workspace:*",
     "@sre/db": "workspace:*",
     "drizzle-orm": "^0.45.4",
-    "ioredis": "^6.0.0"
+    "ioredis": "^6.1.0"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

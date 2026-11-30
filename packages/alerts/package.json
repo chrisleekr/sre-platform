@@ -8,7 +8,7 @@
     "@sre/contracts": "workspace:*",
     "@sre/db": "workspace:*",
     "@sre/queue": "workspace:*",
-    "ioredis": "^6.0.0",
+    "ioredis": "^6.1.0",
     "@sre/connectors": "workspace:*",
     "@sre/hub": "workspace:*",
     "@sre/surfaces": "workspace:*",
