@@ -108,7 +108,8 @@ export function linkify(text: string, links: readonly FindingLink[] | undefined)
 /**
  * Splits a model next step into one line per step. A `1)` or `1.` start is required. A later
  * marker for the next number starts a step: `N)` always, `N.` only after a sentence end (`.`, `!`,
- * `?`, `;`), so `to 2. Then` stays in its step. Anything unparsed returns the text whole.
+ * `?`, `;`), so `to 2. Then` stays in its step. A marker inside an inline-code span never starts a
+ * step. Anything unparsed returns the text whole.
  */
 function numberedSteps(text: string): string[] {
   if (!/^1[.)]\s/u.test(text)) return [text];
@@ -119,7 +120,10 @@ function numberedSteps(text: string): string[] {
     if (
       marker &&
       Number.parseInt(marker[1]!, 10) === steps.length + 1 &&
-      (last === undefined || marker[2] === ')' || /[.!?;]$/u.test(last))
+      (last === undefined ||
+        // An odd backtick count means the marker sits inside an inline command, not between steps.
+        ((last.match(/`/gu)?.length ?? 0) % 2 === 0 &&
+          (marker[2] === ')' || /[.!?;]$/u.test(last))))
     )
       steps.push(part);
     else if (last === undefined) return [text];
@@ -144,9 +148,9 @@ export function findingLines(finding: Finding, trusted: boolean, showGaps: boole
   const sections: string[][] = [
     finding.likelyCause
       ? [`${trusted ? LABEL.cause : LABEL.likelyCause} ${clip(finding.likelyCause, LINE_MAX)}`]
-      : // An inconclusive run with no hypothesis must still read as unconfirmed.
+      : // No cause can mean none was found or the review withheld one, so the wording claims neither.
         !trusted && finding.promotionReason === 'investigation_inconclusive'
-        ? [`${LABEL.likelyCause} Not found yet.`]
+        ? [`${LABEL.likelyCause} Not confirmed yet.`]
         : [],
     finding.impact ? [`${LABEL.impact} ${clip(finding.impact, LINE_MAX)}`] : [],
     steps.length > 1

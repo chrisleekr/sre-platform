@@ -44,10 +44,10 @@ A finding posts as one headline followed by short labelled sections, each presen
 
 | Section | What it says |
 | --- | --- |
-| ✅ **Cause** or 🤔 **Likely cause** | The leading hypothesis, or otherwise the first one not ruled out. A trusted conclusion shows ✅ **Cause** only for a leading hypothesis; every other finding reads 🤔 **Likely cause**, so the label itself says whether the cause is confirmed. An inconclusive finding always shows 🤔 **Likely cause**, with "Not found yet." when no hypothesis is standing. |
+| ✅ **Cause** or 🤔 **Likely cause** | The leading hypothesis, or otherwise the first one not ruled out. A trusted conclusion shows ✅ **Cause** only for a leading hypothesis; every other finding reads 🤔 **Likely cause**, so the label itself says whether the cause is confirmed. An inconclusive finding always shows 🤔 **Likely cause**, with "Not confirmed yet." when no hypothesis is standing, either because none was found or because the evidence review withheld it. |
 | ⚠️ **Impact** | Who or what is affected. |
 | 🛠️ **Next step** or **Next steps** | The recommended action, or the next diagnostic step when no fix is supported yet. Numbered steps show one per line. |
-| ❓ **Open questions** | Up to three open checks named by the evidence review, one bullet each, showing only the question. The dashboard shows the exact check. A blocked finding shows the whole check, because it names the data no connected tool can read. |
+| ❓ **Open questions** | Up to three open checks named by the evidence review, one bullet each, showing only the question when the check is written as a question followed by a new sentence, and otherwise the whole check. The dashboard shows the exact check. A blocked finding shows the whole check, because it names the data no connected tool can read. |
 
 The headline has no prefix, except **Blocked** on a run that could not finish: it failed, used up its budget, or needed data no connected tool can read. An inconclusive finding, one the evidence review rejected, and one whose review did not complete all read 🤔 **Likely cause** and list their open questions. None of these is a conclusion; the dashboard shows up to five open checks.
 

@@ -13,7 +13,7 @@ test('a trusted finding reads as the confirmed finding', () => {
 
 test.each([
   ['investigation_inconclusive', 'Not confirmed'],
-  ['missing_capability', 'Blocked · missing data source'],
+  ['missing_capability', 'Blocked · data source or access needed'],
   ['stale_evidence', 'Not confirmed · evidence out of date'],
   ['state_changed', 'Not confirmed · incident changed'],
   ['investigation_failed', 'Investigation failed'],

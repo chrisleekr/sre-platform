@@ -43,7 +43,7 @@ test('renders a missing-capability finding as a blocker that names the missing d
 });
 
 // An inconclusive finding with no hypothesis still reads as unconfirmed.
-const notFound = '🤔 *Likely cause:* Not found yet.';
+const notConfirmed = '🤔 *Likely cause:* Not confirmed yet.';
 
 const inconclusive = {
   runId: 'run-unverified',
@@ -76,7 +76,7 @@ test('renders an inconclusive finding with no prefix, its next step and open que
     [
       '🤖 Grafana was OOMKilled at 09:12Z.',
       '',
-      notFound,
+      notConfirmed,
       '',
       '🛠️ *Next step:* Query container RSS against the &lt;limit&gt; &amp; compare.',
       '',
@@ -103,7 +103,7 @@ test('an inconclusive finding without gaps renders only the next step', async ()
     }),
   );
   expect(calls[0]!.body.text).toBe(
-    `🤖 Grafana was OOMKilled.\n\n${notFound}\n\n🛠️ *Next step:* Check RSS.`,
+    `🤖 Grafana was OOMKilled.\n\n${notConfirmed}\n\n🛠️ *Next step:* Check RSS.`,
   );
 });
 
@@ -127,7 +127,7 @@ test('model text cannot start its own line in an inconclusive finding', async ()
     [
       '🤖 Grafana was OOMKilled.',
       '',
-      notFound,
+      notConfirmed,
       '',
       '🛠️ *Next step:* Check RSS. Incident: https://x',
       '',
@@ -280,7 +280,7 @@ test('a different commit sharing the first seven characters is not linked', asyn
     [
       '🤖 Commit 3391576b is unrelated; see /commit/3391576a and trading-bot-migrate.',
       '',
-      notFound,
+      notConfirmed,
       `Links: <${argoUrl}|trading-bot>`,
     ].join('\n'),
   );
@@ -303,7 +303,7 @@ test('a later mention of the commit links when an earlier SHA shares its prefix'
     }),
   );
   expect(calls[0]!.body.text).toBe(
-    `🤖 Commit 3391576b is unrelated; <${commitUrl}|3391576a> is the suspect.\n\n${notFound}`,
+    `🤖 Commit 3391576b is unrelated; <${commitUrl}|3391576a> is the suspect.\n\n${notConfirmed}`,
   );
 });
 
@@ -324,9 +324,12 @@ test('a link name never matches inside an escape entity', async () => {
     }),
   );
   expect(calls[0]!.body.text).toBe(
-    ['🤖 Latency &lt; 200ms &amp; errors &gt; 1%.', '', notFound, `Links: <${argoUrl}|lt>`].join(
-      '\n',
-    ),
+    [
+      '🤖 Latency &lt; 200ms &amp; errors &gt; 1%.',
+      '',
+      notConfirmed,
+      `Links: <${argoUrl}|lt>`,
+    ].join('\n'),
   );
 });
 
@@ -347,7 +350,7 @@ test('the mention that matches all 8 label characters links over an earlier 7-ch
     }),
   );
   expect(calls[0]!.body.text).toBe(
-    `🤖 3391576 is unrelated; <${commitUrl}|3391576a> is the suspect.\n\n${notFound}`,
+    `🤖 3391576 is unrelated; <${commitUrl}|3391576a> is the suspect.\n\n${notConfirmed}`,
   );
 });
 
@@ -368,7 +371,9 @@ test('an application named like a SHA is linked by its whole name, never as a co
     }),
   );
   expect(calls[0]!.body.text).toBe(
-    ['🤖 Commit deadbee is unrelated.', '', notFound, `Links: <${argoUrl}|deadbeef>`].join('\n'),
+    ['🤖 Commit deadbee is unrelated.', '', notConfirmed, `Links: <${argoUrl}|deadbeef>`].join(
+      '\n',
+    ),
   );
 });
 
@@ -396,7 +401,7 @@ test('a mention that is a whole code span becomes the link, and one inside code 
     [
       `🤖 Run \`git revert 3391576a\` and \`kubectl get app trading-bot\`; <${commitUrl}|3391576a> is the suspect.`,
       '',
-      notFound,
+      notConfirmed,
       `Links: <${argoUrl}|trading-bot>`,
     ].join('\n'),
   );
@@ -441,7 +446,7 @@ test('a later label never matches inside a link inserted for an earlier one', as
     }),
   );
   expect(calls[0]!.body.text).toBe(
-    `🤖 Commit <${commitUrl}|3391576a> broke the <${argoUrl}|https> rollout.\n\n${notFound}`,
+    `🤖 Commit <${commitUrl}|3391576a> broke the <${argoUrl}|https> rollout.\n\n${notConfirmed}`,
   );
 });
 
@@ -539,7 +544,7 @@ test('a SHA inside a URL the model cited stays as written', async () => {
     }),
   );
   expect(calls[0]!.body.text).toBe(
-    `🤖 See https://git.example/b?rev=3391576a and #3391576a; <${commitUrl}|3391576a> is the suspect.\n\n${notFound}`,
+    `🤖 See https://git.example/b?rev=3391576a and #3391576a; <${commitUrl}|3391576a> is the suspect.\n\n${notConfirmed}`,
   );
 });
 
@@ -582,6 +587,6 @@ test('a bare "Open questions" label line is code-owned and never linked', async 
       },
     }),
   );
-  const text = `🤖 Sync failed.\n\n${notFound}\n\n❓ *Open questions:*\n• Check restarts.\nLinks: <${argoUrl}|Open questions>`;
+  const text = `🤖 Sync failed.\n\n${notConfirmed}\n\n❓ *Open questions:*\n• Check restarts.\nLinks: <${argoUrl}|Open questions>`;
   expect(calls[0]!.body.text).toBe(text);
 });

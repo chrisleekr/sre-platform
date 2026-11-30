@@ -15,7 +15,7 @@ const base = {
   impact: null,
 };
 
-// Skips the leading "Not found yet." cause section and its blank line, which an inconclusive base always adds.
+// Skips the leading "Not confirmed yet." cause section and its blank line, which an inconclusive base always adds.
 const stepLines = (nextStep: string) => findingLines({ ...base, nextStep }, false, false).slice(2);
 
 test('a 1) list splits into one line per step under a plural label', () => {
@@ -31,6 +31,20 @@ test('a stray 3. inside step 1 that is not the next number stays in step 1', () 
     '🛠️ *Next steps:*',
     '1) set to 3. 5 items',
     '2) b',
+  ]);
+});
+
+test('a 2) marker inside an inline command stays in its step', () => {
+  expect(stepLines("1) Run `printf 'phase 2) ready'`. 2) Check the result.")).toEqual([
+    '🛠️ *Next steps:*',
+    "1) Run `printf 'phase 2) ready'`.",
+    '2) Check the result.',
+  ]);
+});
+
+test('two 1. steps with no separator stay one line rather than split mid-sentence', () => {
+  expect(stepLines('1. Pause the deploy 2. Check the error rate')).toEqual([
+    '🛠️ *Next step:* 1. Pause the deploy 2. Check the error rate',
   ]);
 });
 
@@ -124,7 +138,7 @@ const post = async (text: string, finding: Record<string, unknown>, link?: strin
 
 test('an inconclusive finding with no cause still reads as unconfirmed', async () => {
   expect(await post('Grafana is slow.', { ...base, nextStep: null })).toBe(
-    '🤖 Grafana is slow.\n\n🤔 *Likely cause:* Not found yet.',
+    '🤖 Grafana is slow.\n\n🤔 *Likely cause:* Not confirmed yet.',
   );
 });
 
