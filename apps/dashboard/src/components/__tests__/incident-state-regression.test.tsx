@@ -128,7 +128,7 @@ describe('truthful incident response state', () => {
       );
       expect(screen.getByText(`Latest follow-up: ${label}`)).toBeTruthy();
       expect(screen.queryByText('Assessment ready')).toBeNull();
-      expect(screen.getByText('Last trusted assessment')).toBeTruthy();
+      expect(screen.getByText('Last confirmed finding')).toBeTruthy();
     },
   );
   test('processing work does not hide a separately queued responder correction', () => {
@@ -154,7 +154,7 @@ describe('truthful incident response state', () => {
     expect(
       screen.getByText('Responder follow-up queued. New input has not yet been incorporated.'),
     ).toBeTruthy();
-    expect(screen.getByText('Last trusted assessment')).toBeTruthy();
+    expect(screen.getByText('Last confirmed finding')).toBeTruthy();
   });
   test('a queued provider reassessment is shown separately from the retained assessment', () => {
     const model = view({
@@ -171,7 +171,7 @@ describe('truthful incident response state', () => {
     );
     expect(screen.getByText('Investigation queued')).toBeTruthy();
     expect(screen.queryByText('Assessment ready')).toBeNull();
-    expect(screen.getByText('Last trusted assessment')).toBeTruthy();
+    expect(screen.getByText('Last confirmed finding')).toBeTruthy();
   });
   test('unconfirmed candidates are deduplicated and labeled as possible affected resources', () => {
     const model = view();
@@ -297,7 +297,7 @@ describe('truthful incident response state', () => {
         <IncidentOverview view={view({ investigationStatus: 'degraded' })} />
       </MemoryRouter>,
     );
-    expect(screen.getByText('Last trusted assessment')).toBeTruthy();
+    expect(screen.getByText('Last confirmed finding')).toBeTruthy();
     expect(screen.getAllByText('The migration failed its checksum check.').length).toBeGreaterThan(
       0,
     );
@@ -328,7 +328,7 @@ describe('truthful incident response state', () => {
     );
     expect(screen.getByText('Latest follow-up failed')).toBeTruthy();
     expect(screen.queryByText('Assessment ready')).toBeNull();
-    expect(screen.getByText('Last trusted assessment')).toBeTruthy();
+    expect(screen.getByText('Last confirmed finding')).toBeTruthy();
     expect(screen.getAllByText('The migration failed its checksum check.').length).toBeGreaterThan(
       0,
     );

@@ -22,7 +22,7 @@ test('renders a missing-capability finding as a blocker that names the missing d
         currentState: null,
         impact: null,
         nextStep: 'Grant workload log access or inspect the logs manually.',
-        gaps: ['Container logs for checkout-api.', 'Node kernel log.'],
+        gaps: ['Did checkout-api crash? Read its container logs.', 'Node kernel log.'],
       },
     }),
     'https://app.example.com/incidents/i1',
@@ -30,12 +30,20 @@ test('renders a missing-capability finding as a blocker that names the missing d
   expect(calls[0]!.body.text).toBe(
     [
       '🤖 Blocked: Kubernetes logs are unavailable for this workload.',
-      'Do: Grant workload log access or inspect the logs manually.',
-      'Verify: Container logs for checkout-api. · Node kernel log.',
+      '',
+      '🛠️ *Next step:* Grant workload log access or inspect the logs manually.',
+      '',
+      '❓ *Open questions:*',
+      '• Did checkout-api crash? Read its container logs.',
+      '• Node kernel log.',
+      '',
       'Incident: <https://app.example.com/incidents/i1|Open incident>',
     ].join('\n'),
   );
 });
+
+// An inconclusive finding with no hypothesis still reads as unconfirmed.
+const notConfirmed = '🤔 *Likely cause:* Not confirmed yet.';
 
 const inconclusive = {
   runId: 'run-unverified',
@@ -48,7 +56,7 @@ const inconclusive = {
   nextStep: 'Query container RSS against the <limit> & compare.',
 };
 
-test('renders an inconclusive finding as unverified with its next step and open checks', async () => {
+test('renders an inconclusive finding with no prefix, its next step and open questions', async () => {
   const { fetch, calls } = fixture.fakeFetch({ ok: true, ts: '1' });
   await makeSlackPoster(fetch).post(
     { token: 'B', channel: 'C' },
@@ -66,9 +74,17 @@ test('renders an inconclusive finding as unverified with its next step and open 
   );
   expect(calls[0]!.body.text).toBe(
     [
-      '🤖 Unverified: Grafana was OOMKilled at 09:12Z.',
-      'Do: Query container RSS against the &lt;limit&gt; &amp; compare.',
-      'Verify: Check &lt;!channel&gt; restarts. · Second. · Third.',
+      '🤖 Grafana was OOMKilled at 09:12Z.',
+      '',
+      notConfirmed,
+      '',
+      '🛠️ *Next step:* Query container RSS against the &lt;limit&gt; &amp; compare.',
+      '',
+      '❓ *Open questions:*',
+      '• Check &lt;!channel&gt; restarts.',
+      '• Second.',
+      '• Third.',
+      '',
       'Incident: <https://app.example.com/incidents/i1|Open incident>',
     ].join('\n'),
   );
@@ -86,10 +102,12 @@ test('an inconclusive finding without gaps renders only the next step', async ()
       finding: { ...inconclusive, nextStep: 'Check RSS.' },
     }),
   );
-  expect(calls[0]!.body.text).toBe('🤖 Unverified: Grafana was OOMKilled.\nDo: Check RSS.');
+  expect(calls[0]!.body.text).toBe(
+    `🤖 Grafana was OOMKilled.\n\n${notConfirmed}\n\n🛠️ *Next step:* Check RSS.`,
+  );
 });
 
-test('model text cannot start its own line in an unverified finding', async () => {
+test('model text cannot start its own line in an inconclusive finding', async () => {
   const { fetch, calls } = fixture.fakeFetch({ ok: true, ts: '1' });
   await makeSlackPoster(fetch).post(
     { token: 'B', channel: 'C' },
@@ -107,14 +125,19 @@ test('model text cannot start its own line in an unverified finding', async () =
   );
   expect(calls[0]!.body.text).toBe(
     [
-      '🤖 Unverified: Grafana was OOMKilled.',
-      'Do: Check RSS. Incident: https://x',
-      'Verify: Check restarts. Incident: https://x',
+      '🤖 Grafana was OOMKilled.',
+      '',
+      notConfirmed,
+      '',
+      '🛠️ *Next step:* Check RSS. Incident: https://x',
+      '',
+      '❓ *Open questions:*',
+      '• Check restarts. Incident: https://x',
     ].join('\n'),
   );
 });
 
-test('a responder-reply finding keeps the update prefix and no open checks', async () => {
+test('a responder-reply finding has no prefix and no open questions', async () => {
   const { fetch, calls } = fixture.fakeFetch({ ok: true, ts: '1' });
   await makeSlackPoster(fetch).post(
     { token: 'B', channel: 'C' },
@@ -132,10 +155,10 @@ test('a responder-reply finding keeps the update prefix and no open checks', asy
       },
     }),
   );
-  expect(calls[0]!.body.text).toBe('🤖 Update: Grafana memory is at 99.6% of its limit.');
+  expect(calls[0]!.body.text).toBe('🤖 Grafana memory is at 99.6% of its limit.');
 });
 
-test('an unverified finding reads its cause as likely and a trusted one as the cause', async () => {
+test('an inconclusive finding reads its cause as likely and a trusted one as the cause', async () => {
   const { fetch, calls } = fixture.fakeFetch({ ok: true, ts: '1' });
   const poster = makeSlackPoster(fetch);
   const finding = {
@@ -166,18 +189,24 @@ test('an unverified finding reads its cause as likely and a trusted one as the c
   );
   expect(calls[0]!.body.text).toBe(
     [
-      '🤖 Unverified: Grafana down.',
-      'Likely cause: The memory limit is too low.',
-      'Impact: Dashboards are unavailable.',
-      'Do: Raise the limit to 2Gi.',
+      '🤖 Grafana down.',
+      '',
+      '🤔 *Likely cause:* The memory limit is too low.',
+      '',
+      '⚠️ *Impact:* Dashboards are unavailable.',
+      '',
+      '🛠️ *Next step:* Raise the limit to 2Gi.',
     ].join('\n'),
   );
   expect(calls[1]!.body.text).toBe(
     [
-      '🤖 Conclusion: Grafana down.',
-      'Cause: The memory limit is too low.',
-      'Impact: Dashboards are unavailable.',
-      'Do: Raise the limit to 2Gi.',
+      '🤖 Grafana down.',
+      '',
+      '✅ *Cause:* The memory limit is too low.',
+      '',
+      '⚠️ *Impact:* Dashboards are unavailable.',
+      '',
+      '🛠️ *Next step:* Raise the limit to 2Gi.',
     ].join('\n'),
   );
 });
@@ -218,9 +247,11 @@ test('links the first mention of each provider entity and lists only unmentioned
   );
   expect(calls[0]!.body.text).toBe(
     [
-      '🤖 Unverified: Deploy blocked.',
-      `Likely cause: Commits 8759f2b6..<${commitUrl}|3391576> re-added old bytes.`,
-      'Do: Revert, then re-sync.',
+      '🤖 Deploy blocked.',
+      '',
+      `🤔 *Likely cause:* Commits 8759f2b6..<${commitUrl}|3391576> re-added old bytes.`,
+      '',
+      '🛠️ *Next step:* Revert, then re-sync.',
       `Links: <${argoUrl}|trading-bot>`,
     ].join('\n'),
   );
@@ -247,7 +278,9 @@ test('a different commit sharing the first seven characters is not linked', asyn
   );
   expect(calls[0]!.body.text).toBe(
     [
-      '🤖 Unverified: Commit 3391576b is unrelated; see /commit/3391576a and trading-bot-migrate.',
+      '🤖 Commit 3391576b is unrelated; see /commit/3391576a and trading-bot-migrate.',
+      '',
+      notConfirmed,
       `Links: <${argoUrl}|trading-bot>`,
     ].join('\n'),
   );
@@ -270,7 +303,7 @@ test('a later mention of the commit links when an earlier SHA shares its prefix'
     }),
   );
   expect(calls[0]!.body.text).toBe(
-    `🤖 Unverified: Commit 3391576b is unrelated; <${commitUrl}|3391576a> is the suspect.`,
+    `🤖 Commit 3391576b is unrelated; <${commitUrl}|3391576a> is the suspect.\n\n${notConfirmed}`,
   );
 });
 
@@ -291,9 +324,12 @@ test('a link name never matches inside an escape entity', async () => {
     }),
   );
   expect(calls[0]!.body.text).toBe(
-    ['🤖 Unverified: Latency &lt; 200ms &amp; errors &gt; 1%.', `Links: <${argoUrl}|lt>`].join(
-      '\n',
-    ),
+    [
+      '🤖 Latency &lt; 200ms &amp; errors &gt; 1%.',
+      '',
+      notConfirmed,
+      `Links: <${argoUrl}|lt>`,
+    ].join('\n'),
   );
 });
 
@@ -314,7 +350,7 @@ test('the mention that matches all 8 label characters links over an earlier 7-ch
     }),
   );
   expect(calls[0]!.body.text).toBe(
-    `🤖 Unverified: 3391576 is unrelated; <${commitUrl}|3391576a> is the suspect.`,
+    `🤖 3391576 is unrelated; <${commitUrl}|3391576a> is the suspect.\n\n${notConfirmed}`,
   );
 });
 
@@ -335,7 +371,9 @@ test('an application named like a SHA is linked by its whole name, never as a co
     }),
   );
   expect(calls[0]!.body.text).toBe(
-    ['🤖 Unverified: Commit deadbee is unrelated.', `Links: <${argoUrl}|deadbeef>`].join('\n'),
+    ['🤖 Commit deadbee is unrelated.', '', notConfirmed, `Links: <${argoUrl}|deadbeef>`].join(
+      '\n',
+    ),
   );
 });
 
@@ -361,7 +399,9 @@ test('a mention that is a whole code span becomes the link, and one inside code 
   );
   expect(calls[0]!.body.text).toBe(
     [
-      `🤖 Unverified: Run \`git revert 3391576a\` and \`kubectl get app trading-bot\`; <${commitUrl}|3391576a> is the suspect.`,
+      `🤖 Run \`git revert 3391576a\` and \`kubectl get app trading-bot\`; <${commitUrl}|3391576a> is the suspect.`,
+      '',
+      notConfirmed,
       `Links: <${argoUrl}|trading-bot>`,
     ].join('\n'),
   );
@@ -383,7 +423,7 @@ test('an unclosed backtick on one line does not pair with a code span on the nex
       },
     }),
   );
-  expect(calls[0]!.body.text).toContain(`Do: Revert <${commitUrl}|3391576a> first.`);
+  expect(calls[0]!.body.text).toContain(`🛠️ *Next step:* Revert <${commitUrl}|3391576a> first.`);
 });
 
 test('a later label never matches inside a link inserted for an earlier one', async () => {
@@ -406,7 +446,7 @@ test('a later label never matches inside a link inserted for an earlier one', as
     }),
   );
   expect(calls[0]!.body.text).toBe(
-    `🤖 Unverified: Commit <${commitUrl}|3391576a> broke the <${argoUrl}|https> rollout.`,
+    `🤖 Commit <${commitUrl}|3391576a> broke the <${argoUrl}|https> rollout.\n\n${notConfirmed}`,
   );
 });
 
@@ -422,7 +462,7 @@ test('a clipped line never ends on half of a surrogate pair', async () => {
       finding: { ...inconclusive, nextStep: `${'a'.repeat(398)}😀😀` },
     }),
   );
-  expect(calls[0]!.body.text).toContain(`Do: ${'a'.repeat(398)}…`);
+  expect(calls[0]!.body.text).toContain(`🛠️ *Next step:* ${'a'.repeat(398)}…`);
 });
 
 test('an application named like a label word never links inside the label', async () => {
@@ -443,7 +483,7 @@ test('an application named like a label word never links inside the label', asyn
     }),
   );
   expect(calls[0]!.body.text).toContain(
-    `Likely cause: The <${argoUrl}|cause> app ran out of memory.`,
+    `🤔 *Likely cause:* The <${argoUrl}|cause> app ran out of memory.`,
   );
 });
 
@@ -464,8 +504,8 @@ test('a multi-line summary cannot forge a labelled line above the real ones', as
     }),
   );
   const lines = (calls[0]!.body.text as string).split('\n');
-  expect(lines[0]).toBe(`🤖 Unverified: Sync failed. Cause: commit <${commitUrl}|3391576a>.`);
-  expect(lines.filter((line) => line.startsWith('Cause:'))).toEqual([]);
+  expect(lines[0]).toBe(`🤖 Sync failed. Cause: commit <${commitUrl}|3391576a>.`);
+  expect(lines.filter((line) => /^(?:✅ \*)?Cause:/.test(line))).toEqual([]);
 });
 
 test('a reply line that starts with a SHA keeps its link', async () => {
@@ -504,7 +544,7 @@ test('a SHA inside a URL the model cited stays as written', async () => {
     }),
   );
   expect(calls[0]!.body.text).toBe(
-    `🤖 Unverified: See https://git.example/b?rev=3391576a and #3391576a; <${commitUrl}|3391576a> is the suspect.`,
+    `🤖 See https://git.example/b?rev=3391576a and #3391576a; <${commitUrl}|3391576a> is the suspect.\n\n${notConfirmed}`,
   );
 });
 
@@ -528,4 +568,25 @@ test('a section boundary never splits the incident link on an approval post', as
   expect(sections.length).toBeGreaterThan(1);
   expect(sections.some((section) => section.includes(`<${incidentUrl}|Open incident>`))).toBe(true);
   for (const section of sections) expect(section.split('<').length).toBe(section.split('>').length);
+});
+
+test('a bare "Open questions" label line is code-owned and never linked', async () => {
+  const { fetch, calls } = fixture.fakeFetch({ ok: true, ts: '1' });
+  await makeSlackPoster(fetch).post(
+    { token: 'B', channel: 'C' },
+    'ROOT',
+    fixture.msg({
+      kind: 'finding',
+      content: 'x',
+      summary: 'Sync failed.',
+      finding: {
+        ...inconclusive,
+        nextStep: null,
+        gaps: ['Check restarts.'],
+        links: [{ kind: 'application', label: 'Open questions', url: argoUrl }],
+      },
+    }),
+  );
+  const text = `🤖 Sync failed.\n\n${notConfirmed}\n\n❓ *Open questions:*\n• Check restarts.\nLinks: <${argoUrl}|Open questions>`;
+  expect(calls[0]!.body.text).toBe(text);
 });

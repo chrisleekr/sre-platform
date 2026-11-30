@@ -250,6 +250,7 @@ vocabulary for behaviour that is not built yet.
 **Trusted assessment**
 : The most recent conclusive investigation, promoted to the incident's brief, hypotheses, unknowns,
   next step, and cited evidence. A later run that fails or reaches no conclusion leaves it standing.
+  The dashboard labels it **Last confirmed finding**.
 
 **Workspace**
 : One organisation using the platform, with its own connections, members, and data. Isolation between

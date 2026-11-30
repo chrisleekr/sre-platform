@@ -40,19 +40,16 @@ Slack gets what a responder needs to act. The dashboard gets everything.
 | Recovery conclusions | Relationship and cohort decisions |
 | Lifecycle updates on every thread in a causal response group | Intermediate recovery checks |
 
-A finding posts as one headline followed by short labelled lines, each present only when the
-finding has it:
+A finding posts as one headline followed by short labelled sections, each present only when the finding has it. A blank line separates the headline and each section, so each one is easy to find.
 
-| Line | What it says |
+| Section | What it says |
 | --- | --- |
-| **Cause** or **Likely cause** | The leading hypothesis, or otherwise the first one not ruled out. A trusted conclusion shows **Cause** only for a leading hypothesis; every other finding reads **Likely cause**. |
-| **Impact** | Who or what is affected. |
-| **Do** | The recommended action, or the next diagnostic step when no fix is supported yet. |
-| **Verify** | Up to three open checks named by the evidence review. |
+| ✅ **Cause** or 🤔 **Likely cause** | The leading hypothesis, or otherwise the first one not ruled out. A trusted conclusion shows ✅ **Cause** only for a leading hypothesis; every other finding reads 🤔 **Likely cause**, so the label itself says whether the cause is confirmed. An inconclusive finding always shows 🤔 **Likely cause**, with "Not confirmed yet." when no hypothesis is standing, either because none was found or because the evidence review withheld it. |
+| ⚠️ **Impact** | Who or what is affected. |
+| 🛠️ **Next step** or **Next steps** | The recommended action, or the next diagnostic step when no fix is supported yet. Numbered steps show one per line. |
+| ❓ **Open questions** | Up to three open checks named by the evidence review, one bullet each, showing only the question when the check is written as a question followed by a new sentence, and otherwise the whole check. The dashboard shows the exact check. A blocked finding shows the whole check, because it names the data no connected tool can read. |
 
-Any inconclusive finding is headed **Unverified**. This covers a finding the engine left
-inconclusive, one the evidence review rejected, and one whose review did not complete. It is not a
-conclusion; the dashboard shows up to five open checks.
+The headline has no prefix, except **Blocked** on a run that could not finish: it failed, used up its budget, or needed data no connected tool can read. An inconclusive finding, one the evidence review rejected, and one whose review did not complete all read 🤔 **Likely cause** and list their open questions. None of these is a conclusion; the dashboard shows up to five open checks.
 
 Commits and Argo CD applications that a finding names are linked to their provider pages. The
 platform builds these links from what your GitLab, GitHub, and Argo CD connectors returned, never

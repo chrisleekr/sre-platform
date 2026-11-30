@@ -1,5 +1,5 @@
 // Slack mrkdwn text helpers shared by the outbound adapter: escaping, links, and finding lines.
-import { linkableMentions } from '@sre/contracts';
+import { gapQuestion, linkableMentions } from '@sre/contracts';
 import type { OutboundMessage } from './types';
 
 type Finding = NonNullable<OutboundMessage['finding']>;
@@ -20,11 +20,28 @@ export const deepLink = (url: string, label: string): string => {
 };
 export const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
+// Shared by findingLines and linkify so a label can never drift from what linkify protects.
+const LABEL = {
+  cause: '✅ *Cause:*',
+  likelyCause: '🤔 *Likely cause:*',
+  impact: '⚠️ *Impact:*',
+  nextStep: '🛠️ *Next step:*',
+  nextSteps: '🛠️ *Next steps:*',
+  openQuestions: '❓ *Open questions:*',
+};
+const BLOCKED_PREFIX = '🤖 Blocked: ';
+const CODE_OWNED = new RegExp(
+  `<[^<>\\n]*>|^(?:${BLOCKED_PREFIX}|(?:${Object.values(LABEL)
+    .map((label) => label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('|')})(?: |$))`,
+  'gm',
+);
+
 type FindingLink = NonNullable<Finding['links']>[number];
 
 const LINE_MAX = 300;
 const NEXT_STEP_MAX = 400;
-const GAP_MAX = 160;
+const GAP_MAX = 240;
 const LINKS_MAX = 4;
 
 /** Flattens model text to one line and cuts it at a word boundary. */
@@ -62,8 +79,9 @@ export function linkify(text: string, links: readonly FindingLink[] | undefined)
           'g',
         );
     // Escaping turns every model `<` into `&lt;`, so each `<…>` left is a link inserted above.
-    // A line label such as `🤖 Unverified: ` or `Likely cause: ` is code-owned, never a mention.
-    const inserted = [...out.matchAll(/<[^<>\n]*>|^(?:\S+ )?[A-Z][a-z]+(?: [a-z]+)?: /gm)].map(
+    // Only the exact labels findingLines writes are code-owned, so model text such as a headline
+    // `Grafana restarted:` is still linkable.
+    const inserted = [...out.matchAll(CODE_OWNED)].map(
       (link) => [link.index, link.index + link[0].length] as const,
     );
     // A mention of this commit: another SHA can share the 7-character prefix, so a mention that
@@ -88,7 +106,34 @@ export function linkify(text: string, links: readonly FindingLink[] | undefined)
 }
 
 /**
- * One labelled line per question a responder asks: why, how bad, what to do, what is still open.
+ * Splits a model next step into one line per step. A `1)` or `1.` start is required. A later
+ * marker for the next number starts a step: `N)` always, `N.` only after a sentence end (`.`, `!`,
+ * `?`, `;`), so `to 2. Then` stays in its step. A marker inside an inline-code span never starts a
+ * step. Anything unparsed returns the text whole.
+ */
+function numberedSteps(text: string): string[] {
+  if (!/^1[.)]\s/u.test(text)) return [text];
+  const steps: string[] = [];
+  for (const part of text.split(/\s+(?=\d{1,2}[.)]\s)/u)) {
+    const marker = /^(\d{1,2})([.)])\s/u.exec(part);
+    const last = steps[steps.length - 1];
+    if (
+      marker &&
+      Number.parseInt(marker[1]!, 10) === steps.length + 1 &&
+      (last === undefined ||
+        // An odd backtick count means the marker sits inside an inline command, not between steps.
+        ((last.match(/`/gu)?.length ?? 0) % 2 === 0 &&
+          (marker[2] === ')' || /[.!?;]$/u.test(last))))
+    )
+      steps.push(part);
+    else if (last === undefined) return [text];
+    else steps[steps.length - 1] = `${last} ${part}`;
+  }
+  return steps;
+}
+
+/**
+ * One labelled section per question a responder asks: why, how bad, what to do, what is still open.
  * Model text is flattened so it cannot forge a line such as an incident link. An untrusted cause
  * always reads as likely. A responder reply is a chat answer, not an assessment, so it gets none.
  * @param finding - Finding provenance carried by the hub message.
@@ -98,19 +143,31 @@ export function linkify(text: string, links: readonly FindingLink[] | undefined)
  */
 export function findingLines(finding: Finding, trusted: boolean, showGaps: boolean): string[] {
   if (finding.promotion === 'conversation_only') return [];
-  return [
-    ...(finding.likelyCause
-      ? [`${trusted ? 'Cause' : 'Likely cause'}: ${clip(finding.likelyCause, LINE_MAX)}`]
-      : []),
-    ...(finding.impact ? [`Impact: ${clip(finding.impact, LINE_MAX)}`] : []),
-    ...(finding.nextStep ? [`Do: ${clip(finding.nextStep, NEXT_STEP_MAX)}`] : []),
-    ...(showGaps && finding.gaps?.length
+  const blocked = finding.promotionReason === 'missing_capability';
+  const steps = finding.nextStep ? numberedSteps(clip(finding.nextStep, NEXT_STEP_MAX)) : [];
+  const sections: string[][] = [
+    finding.likelyCause
+      ? [`${trusted ? LABEL.cause : LABEL.likelyCause} ${clip(finding.likelyCause, LINE_MAX)}`]
+      : // No cause can mean none was found or the review withheld one, so the wording claims neither.
+        !trusted && finding.promotionReason === 'investigation_inconclusive'
+        ? [`${LABEL.likelyCause} Not confirmed yet.`]
+        : [],
+    finding.impact ? [`${LABEL.impact} ${clip(finding.impact, LINE_MAX)}`] : [],
+    steps.length > 1
+      ? [LABEL.nextSteps, ...steps]
+      : steps.map((step) => `${LABEL.nextStep} ${step}`),
+    showGaps && finding.gaps?.length
       ? [
-          `Verify: ${finding.gaps
+          LABEL.openQuestions,
+          // A blocked check names data no tool can read after its question, so it stays whole.
+          ...finding.gaps
             .slice(0, 3)
-            .map((gap) => clip(gap, GAP_MAX))
-            .join(' · ')}`,
+            .map((gap) => `• ${clip(blocked ? gap : gapQuestion(gap), GAP_MAX)}`),
         ]
-      : []),
+      : [],
   ];
+  // A blank line between sections lets a reader find each one at a glance.
+  return sections
+    .filter((lines) => lines.length)
+    .flatMap((lines, i) => (i ? ['', ...lines] : lines));
 }

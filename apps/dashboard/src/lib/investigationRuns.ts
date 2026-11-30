@@ -1,3 +1,4 @@
+import type { IncidentFindingPromotion, IncidentFindingPromotionReason } from '@sre/contracts';
 import type { Incident } from './types';
 
 export interface PendingIncidentWork {
@@ -47,6 +48,29 @@ export function investigationRunOutcomeLabel(
   outcome: NonNullable<Incident['latestInvestigationRun']>['outcome'],
 ): string {
   return labels[outcome];
+}
+
+const notPromotedLabels: Record<IncidentFindingPromotionReason, string> = {
+  investigation_inconclusive: 'Not confirmed',
+  missing_capability: 'Blocked · data source or access needed',
+  stale_evidence: 'Not confirmed · evidence out of date',
+  state_changed: 'Not confirmed · incident changed',
+  investigation_failed: 'Investigation failed',
+  budget_exhausted: 'Stopped · automatic budget used up',
+  conclusive_assessment: 'Not added to the brief',
+  responder_reply: 'Not added to the brief',
+  terminal_incident: 'Not added · incident already closed',
+};
+
+/** Plain wording for a finding's badge, instead of the raw promotion enum value. */
+export function findingPromotionLabel(finding: {
+  promotion: IncidentFindingPromotion;
+  promotionReason: IncidentFindingPromotionReason;
+}): string {
+  if (finding.promotion === 'trusted_assessment') return 'Confirmed finding';
+  if (finding.promotion === 'conversation_only') return 'Conversation update';
+  // Stored JSON can carry a reason this bundle predates.
+  return notPromotedLabels[finding.promotionReason] ?? 'Not confirmed';
 }
 
 export function investigationRunTriggerLabel(

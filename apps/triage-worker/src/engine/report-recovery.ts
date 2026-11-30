@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import type { ToolDefinition } from '@sre/agent-tools';
 import { investigationGapSchema } from './report-findings';
+import { SINGLE_LINE_MESSAGE } from './structured-repair';
 
 export const REPORT_RECOVERY_NAME = 'report_recovery';
 
@@ -21,7 +22,7 @@ const singleLine = (max: number) =>
     .trim()
     .min(1)
     .max(max)
-    .refine((value) => !/[\r\n]/u.test(value), 'must be a single line');
+    .refine((value) => !/[\r\n]/u.test(value), SINGLE_LINE_MESSAGE);
 
 const recoveryCheckSchema = z.object({
   name: singleLine(CHECK_NAME_MAX_CHARACTERS),

@@ -75,17 +75,16 @@ function render(msg: OutboundMessage, link?: string | null): string {
     finding?.promotion === 'not_promoted' &&
     finding.promotionReason === 'investigation_inconclusive';
   const trusted = finding?.promotion === 'trusted_assessment';
-  const findingPrefix = finding
-    ? trusted
-      ? 'Conclusion: '
-      : finding.promotionReason === 'investigation_failed' ||
-          finding.promotionReason === 'budget_exhausted' ||
-          finding.promotionReason === 'missing_capability'
-        ? 'Blocked: '
-        : unverified
-          ? 'Unverified: '
-          : 'Update: '
-    : '';
+  // The Cause / Likely cause label says whether a finding is confirmed (an inconclusive one always
+  // reads Likely cause), so only a run that could not finish gets a headline prefix.
+  const findingPrefix =
+    finding &&
+    !trusted &&
+    ['investigation_failed', 'budget_exhausted', 'missing_capability'].includes(
+      finding.promotionReason,
+    )
+      ? 'Blocked: '
+      : '';
   const labelled = finding
     ? findingLines(finding, trusted, unverified || finding.promotionReason === 'missing_capability')
     : [];
@@ -93,7 +92,11 @@ function render(msg: OutboundMessage, link?: string | null): string {
   const headline = takeaway ?? msg.content;
   const raw = msg.recovery
     ? msg.content
-    : [`${findingPrefix}${labelled.length ? oneLine(headline) : headline}`, ...labelled].join('\n');
+    : [
+        `${findingPrefix}${labelled.length ? oneLine(headline) : headline}`,
+        // A blank line sets the headline apart from the detail lines.
+        ...(labelled.length ? ['', ...labelled] : []),
+      ].join('\n');
   const body = msg.preformatted ? raw : escapeSlackText(raw);
   // Attribute a human reply synced from the dashboard when a label was resolved: the label is the
   // author's email local-part, never the full address. Falls back to the bare glyph when unresolved.
@@ -108,7 +111,7 @@ function render(msg: OutboundMessage, link?: string | null): string {
   // A postmortem line links to the postmortem page; the fan-out supplied that URL, not the incident's.
   return msg.kind === 'postmortem'
     ? `${text}\nPostmortem: ${deepLink(link, 'Open postmortem')}`
-    : `${text}\nIncident: ${incidentLink(link)}`;
+    : `${text}${labelled.length ? '\n\n' : '\n'}Incident: ${incidentLink(link)}`;
 }
 
 /** Split escaped mrkdwn at Slack's section limit without cutting an escape entity. */

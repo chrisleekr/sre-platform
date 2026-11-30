@@ -32,8 +32,8 @@ test('provider-only resolution is explicit and does not present historical healt
       <IncidentsList incidents={[incident as Incident]} />
     </MemoryRouter>,
   );
-  expect(screen.getByText(/resolved from provider signals/i)).toBeTruthy();
-  expect(screen.getByText(/health not independently verified/i)).toBeTruthy();
+  expect(screen.getByText(/resolved: the alert cleared/i)).toBeTruthy();
+  expect(screen.getByText(/service itself not checked/i)).toBeTruthy();
   expect(screen.queryByText('Recovery verified', { exact: true })).toBeNull();
 });
 
@@ -78,5 +78,5 @@ test('closing a provider-resolved record retains the closed lifecycle label and 
     </MemoryRouter>,
   );
   expect(screen.getByText('Closed', { exact: true })).toBeTruthy();
-  expect(screen.getByText('Health not independently verified', { exact: true })).toBeTruthy();
+  expect(screen.getByText('Service itself not checked', { exact: true })).toBeTruthy();
 });

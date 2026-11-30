@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import * as z from 'zod';
 import { evidenceSliceSchema, reviewRecoverySchema } from '../evidence-review-contracts';
 import { evidenceReviewSchema } from '../evidence-review';
-import { parseWithLengthRepair } from '../structured-repair';
+import { parseWithLengthRepair, SINGLE_LINE_MESSAGE } from '../structured-repair';
 
 const note = (text: string, evidenceIds = [crypto.randomUUID()]) => ({
   kind: 'observation' as const,
@@ -125,7 +125,7 @@ describe('parseWithLengthRepair', () => {
     expect(parsed.summary).toHaveLength(100);
   });
 
-  test("cuts a long review next step at a sentence, so Slack's Do: line never clips it mid-sentence", () => {
+  test("cuts a long review next step at a sentence, so Slack's next step never clips it mid-sentence", () => {
     const step = `${'Scale the deployment back to two replicas. '.repeat(15)}Then watch latency.`;
     const parsed = parseWithLengthRepair(evidenceReviewSchema, {
       supported: false,
@@ -135,6 +135,61 @@ describe('parseWithLengthRepair', () => {
     });
     expect(parsed.nextStep!.length).toBeLessThanOrEqual(400);
     expect(parsed.nextStep!.endsWith('replicas.')).toBe(true);
+  });
+
+  // The shape that failed live: a multi-line recovery step blocked the length repair of the gaps.
+  test('flattens a multi-line single-line field and trims over-length gaps in the same review', () => {
+    const recovery = {
+      outcome: 'recovered',
+      recovered: true,
+      summary: 'The gateway 5xx rate is back to zero.',
+      evidence: [{ name: '5xx rate', before: '21%', now: '0%' }],
+      evidenceIds: [crypto.randomUUID()],
+      unknowns: [],
+      nextStep: '1. Check the node.\n2. Move the pods.',
+      recheckAfterMinutes: null,
+      scheduleReason: null,
+      questions: [],
+    };
+    const raw = {
+      supported: false,
+      rejection: 'insufficient_evidence',
+      summary: 'The bot returned 5xx while its node restarted.',
+      gaps: [`What restarted kubelet? ${'Check the host journal. '.repeat(20)}`],
+      nextStep: `1. Check the node.\n2. ${'Move the pods. '.repeat(40)}`,
+      correctedRecovery: recovery,
+      evidenceIds: [],
+    };
+    expect(evidenceReviewSchema.safeParse(raw).success).toBe(false);
+    const parsed = parseWithLengthRepair(evidenceReviewSchema, raw);
+    expect(parsed.correctedRecovery?.nextStep).toBe('1. Check the node. 2. Move the pods.');
+    expect(parsed.gaps![0]!.length).toBeLessThanOrEqual(240);
+    expect(parsed.gaps![0]!.startsWith('What restarted kubelet?')).toBe(true);
+    expect(parsed.nextStep!.length).toBeLessThanOrEqual(400);
+  });
+
+  test('a field that fits once flattened is not cut', () => {
+    const schema = z.object({
+      step: z
+        .string()
+        .trim()
+        .max(100)
+        .refine((value) => !/[\r\n]/u.test(value), SINGLE_LINE_MESSAGE),
+    });
+    const parsed = parseWithLengthRepair(schema, {
+      step: `${'Check the node now.\n    '.repeat(4)}Undo it.`,
+    });
+    expect(parsed.step).toBe(`${'Check the node now. '.repeat(4)}Undo it.`);
+  });
+
+  test('a multi-line value failing some other custom check is not flattened', () => {
+    const schema = z.object({ query: z.string().refine((value) => !value.startsWith('#'), 'bad') });
+    expect(() => parseWithLengthRepair(schema, { query: '#a\nb' })).toThrow(z.ZodError);
+  });
+
+  test('a custom check on a value without a line break is not repaired', () => {
+    const schema = z.object({ name: z.string().refine((value) => value !== 'bad') });
+    expect(() => parseWithLengthRepair(schema, { name: 'bad' })).toThrow(z.ZodError);
   });
 
   test('does not repair numeric limits', () => {

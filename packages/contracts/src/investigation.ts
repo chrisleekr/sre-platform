@@ -110,6 +110,18 @@ export function linkableMentions(
 }
 
 /**
+ * Returns an open check's leading question, the part Slack shows for an inconclusive finding.
+ * @param gap - One open check from the evidence review.
+ */
+export function gapQuestion(gap: string): string {
+  const line = gap.replace(/\s+/g, ' ').trim();
+  // The prompts write the question, then the check as a new sentence. Cutting at the last `?` before
+  // a capitalised sentence with no `?` keeps a multi-part question and a `?` inside a regex, URL or
+  // aside whole. Without such a cut the whole check stays.
+  return /^.*\?(?= [A-Z][^?]*$)/.exec(line)?.[0] ?? line;
+}
+
+/**
  * Picks the hypothesis a finding headlines: the leading one, else the first still standing.
  * @param hypotheses - Ranked hypotheses in model order, or stored model-shaped JSON.
  * @param leadingOnly - Accept only a leading hypothesis, for a finding that states a verified cause.

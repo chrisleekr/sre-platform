@@ -192,7 +192,7 @@ test('labels pending and recovery state without claiming either is a trusted ass
     onChanged: vi.fn(),
   };
   const { rerender } = render(<IncidentDecisionBrief workspace={pending} {...props} />);
-  expect(screen.getByText('No trusted assessment yet')).toBeDefined();
+  expect(screen.getByText('Cause not confirmed yet')).toBeDefined();
   expect(screen.getByText('Recovery not verified')).toBeDefined();
 
   const recovery = workspace();

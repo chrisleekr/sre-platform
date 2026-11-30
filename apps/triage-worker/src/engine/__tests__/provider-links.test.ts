@@ -143,7 +143,12 @@ test('the commit a responder sees keeps its link when hidden fields name others'
       })),
     ],
     nextStep: `Revert ${seen!.id.slice(0, 7)}.`,
-    reviewGaps: ['One.', 'Two.', 'Three.', `Fourth names ${hidden[11]!.id.slice(0, 7)}.`],
+    reviewGaps: [
+      'One.',
+      `Is it two? Check ${hidden[10]!.id.slice(0, 7)}.`,
+      'Three.',
+      `Fourth names ${hidden[11]!.id.slice(0, 7)}.`,
+    ],
   });
 
   expect(providerLinks([record('gitlab_abc_list_commits', listed)], text)).toEqual([

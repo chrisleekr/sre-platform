@@ -401,8 +401,8 @@ case. Do not clear the queue or rewrite policies in bulk to hide missing recover
 Provider-clear resolution requires authoritative provider recovery for every signal, compatible
 policies throughout the response group, and no pending approval. Operator corrections and legacy
 clear states do not satisfy that requirement, and suppressing a Slack notification never clears a
-signal. The brief and queue distinguish **Resolved from provider
-signals** from independently verified health, and retain historical assessment evidence. Reopening or
+signal. The brief and queue label it **Resolved: the alert cleared** with **Service itself not checked**,
+separate from independently verified health, and retain historical assessment evidence. Reopening or
 changing the response group clears a stale resolution basis. Policy changes reevaluate cleared
 signals through the same recovery process.
 
