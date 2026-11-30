@@ -279,7 +279,7 @@ describe('IncidentsList', () => {
     expect(within(row).getByText(/budget exhausted/i)).toBeDefined();
     expect(within(row).getByText(/Investigate · Budget exhausted/i)).toBeDefined();
     expect(within(row).getByText(/New alert episode/i)).toBeDefined();
-    expect(within(row).getByText('Confirmed next step:')).toBeDefined();
+    expect(within(row).getByText('Next step from last confirmed finding:')).toBeDefined();
     expect(within(row).getByText(/Review the trusted pool-sizing recommendation/)).toBeDefined();
     expect(within(row).queryByText('Next check:')).toBeNull();
   });

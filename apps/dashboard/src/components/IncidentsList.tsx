@@ -352,7 +352,7 @@ export function IncidentsList({ incidents }: { incidents: Incident[] }) {
                     <span className="font-semibold">
                       {incident.latestInvestigationRun?.outcome &&
                       incident.latestInvestigationRun.outcome !== 'conclusive'
-                        ? 'Confirmed next step:'
+                        ? 'Next step from last confirmed finding:'
                         : 'Next check:'}
                     </span>{' '}
                     {excerpt(incident.nextStep, 220)}
