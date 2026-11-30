@@ -150,6 +150,7 @@ test('with nothing cited the budget failure stands and the unknowns say why', as
   const reason = 'Evidence review input budget exceeded; coverage is incomplete.';
   expect(result.summary).toBe('Could not double-check this result, so it is not shown.');
   expect(result.unknowns?.at(-1)?.question).toBe(reason);
+  expect(result.reviewGaps).toEqual([reason]);
 });
 
 test('a recovery budget failure never falls back to cited records and needs a human', async () => {

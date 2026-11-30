@@ -368,8 +368,10 @@ export async function reviewInvestigation(
     nextStep:
       reviewNextStep ?? 'Read the evidence on the incident page, or ask for a new investigation.',
     unknowns: [...(candidate.unknowns ?? []), ...coverageGaps, ...reviewUnknowns],
-    // Every gap stays an unknown; responder surfaces show only the first five.
-    ...(gaps.length > 0 ? { reviewGaps: gaps.slice(0, 5) } : {}),
+    // Every gap stays an unknown; responders see five. A failed review names none, so its reason shows.
+    ...((gaps.length > 0 || !reviewed) && {
+      reviewGaps: gaps.length > 0 ? gaps.slice(0, 5) : [reason],
+    }),
   };
 }
 
