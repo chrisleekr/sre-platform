@@ -9,7 +9,7 @@ describe('dashboard screenshot route inventory', () => {
     expect(routes.get('workspace-sign-in')).toMatchObject({
       path: '/local-dev',
       anonymous: true,
-      expectedHeading: 'Local dev (dev@example.test)',
+      expectedHeading: 'Acme Engineering',
     });
     expect(routes.get('get-started-workspace')).toMatchObject({
       path: '/get-started',

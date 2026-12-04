@@ -4,7 +4,51 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta id="theme-color" name="theme-color" content="#f7f8f8" />
+    <meta name="application-name" content="SRE Platform" />
+    <meta name="apple-mobile-web-app-title" content="SRE Platform" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192" />
+    <link rel="icon" href="/icons/icon-512.png" type="image/png" sizes="512x512" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" sizes="180x180" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <title>SRE Intelligence Platform</title>
+    <style>
+      /* Covers the gap before React mounts; the first commit replaces #root's children. */
+      .boot-splash {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        background: #f7f8f8;
+        color: #141516;
+        font:
+          600 14px/1.2 system-ui,
+          sans-serif;
+        opacity: 0;
+        animation: boot-splash-in 200ms ease-out 150ms forwards;
+      }
+      [data-theme='dark'] .boot-splash {
+        background: #08090a;
+        color: #f7f8f8;
+      }
+      @keyframes boot-splash-in {
+        to {
+          opacity: 1;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-splash {
+          animation: none;
+          opacity: 1;
+        }
+      }
+    </style>
     <script>
       try {
         const stored = window.localStorage.getItem('sre-platform-theme');
@@ -30,7 +74,11 @@
     <script src="/runtime-config.js"></script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="boot-splash" role="status" aria-label="Loading SRE Platform">
+        <img src="/favicon.svg" width="64" height="64" alt="" /><span>SRE Platform</span>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

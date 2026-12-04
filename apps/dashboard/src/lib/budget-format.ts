@@ -7,6 +7,11 @@ export function formatPercent(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
 }
 
+/** Formats an objective target such as 0.9995 as 99.95%. One decimal would round it to 100.0%. */
+export function formatTarget(target: number): string {
+  return `${(target * 100).toLocaleString(undefined, { maximumFractionDigits: 5 })}%`;
+}
+
 /**
  * Budget headline for a signed remaining-budget fraction. An overage reads as an overage, never as
  * a negative percentage.

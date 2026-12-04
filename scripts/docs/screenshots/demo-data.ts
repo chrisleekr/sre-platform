@@ -10,9 +10,12 @@
 import { seedChanges, seedDeployments } from './demo-activity';
 import { seedAdministration } from './demo-admin';
 import { seedConnectors, seedSnapshots, seedTopology, type DemoSeedDeps } from './demo-environment';
+import { seedHistory } from './demo-history';
 import { seedLeadIncident, seedSupportingIncidents } from './demo-incidents';
 import { seedNotifications } from './demo-notifications';
+import { seedSignals } from './demo-signals';
 import { seedSlackSurface } from './demo-slack';
+import { seedSlos } from './demo-slos';
 import { seedUsage } from './demo-usage';
 import { seedDiscoveredTopology } from './demo-topology';
 
@@ -32,7 +35,10 @@ export async function seedDemoData(deps: DemoSeedDeps): Promise<void> {
   await seedDeployments(deps, connectors);
   await seedChanges(deps, connectors);
   const leadIncidentId = await seedLeadIncident(deps);
-  await seedSupportingIncidents(deps);
+  const supporting = await seedSupportingIncidents(deps);
+  await seedHistory(deps, { lead: leadIncidentId, ...supporting });
+  await seedSignals(deps, { lead: leadIncidentId, ...supporting });
+  await seedSlos(deps);
   await seedUsage(deps, leadIncidentId);
   await seedNotifications(deps);
   await seedAdministration(deps);

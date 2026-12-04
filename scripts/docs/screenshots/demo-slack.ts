@@ -16,6 +16,7 @@ import {
   surfaceBotTokenKey,
   withTenant,
 } from '../../../packages/db/src/index';
+import { makeChannelsCache } from '../../../apps/api/src/slack-channels-cache';
 import type { DemoSeedDeps } from './demo-environment';
 
 const MINUTE = 60_000;
@@ -60,7 +61,24 @@ const RECEIPTS: Receipt[] = [
  */
 export async function seedSlackSurface(deps: DemoSeedDeps): Promise<void> {
   const { now } = deps;
-  await deps.secrets.put(deps.tenantId, surfaceBotTokenKey('slack'), 'xoxb-demo-not-a-real-token');
+  const botToken = 'xoxb-demo-not-a-real-token';
+  await deps.secrets.put(deps.tenantId, surfaceBotTokenKey('slack'), botToken);
+  // The channel picker reads this cache before asking Slack, so the invented token never reaches Slack.
+  await makeChannelsCache(deps.redis).set(
+    deps.tenantId,
+    botToken,
+    {
+      channels: [
+        { id: 'C-ALERTS-PROD', name: 'alerts-production' },
+        { id: 'C-ALERTS-PLATFORM', name: 'alerts-platform' },
+        { id: 'C-INCIDENTS', name: 'incidents' },
+        { id: 'C-DEPLOYS', name: 'deploys' },
+        { id: 'C-PAYMENTS-ONCALL', name: 'payments-oncall' },
+      ],
+      truncated: false,
+    },
+    86_400,
+  );
   await deps.secrets.put(deps.tenantId, surfaceAppTokenKey('slack'), 'xapp-demo-not-a-real-token');
 
   const configId = await withTenant(deps.appDb, deps.tenantId, async (tx) => {
