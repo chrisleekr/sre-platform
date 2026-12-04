@@ -98,6 +98,8 @@ async function capture(
         .getByRole('heading', { name: shot.expectedHeading, exact: true })
         .waitFor({ state: 'visible', timeout: 20_000 });
     }
+    // `main` renders before its data, so a fixed pause can capture the loading skeleton instead of the page.
+    await page.locator('.sre-skeleton').first().waitFor({ state: 'detached', timeout: 20_000 });
     if (shot.topology) {
       await prepareTopologyCapture(page, shot.topology);
     } else if (shot.file.startsWith('incident-detail')) {
