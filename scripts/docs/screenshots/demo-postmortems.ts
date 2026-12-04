@@ -1,6 +1,6 @@
 /**
  * Postmortems for two resolved incidents: one published with action items in every state, and one
- * draft holding only generated items.
+ * draft with generated items and one added by hand.
  *
  * Written through the postmortem repository, so the draft, published and action item shapes are the
  * ones the product writes. Every narrative is blameless: it names systems, changes and conditions,
@@ -63,7 +63,7 @@ function saveDraft(
   });
 }
 
-/** One published postmortem with items in every state, and one draft with only generated items. */
+/** One published postmortem with items in every state, and one draft with generated items and one added by hand. */
 export async function seedPostmortems(
   deps: DemoSeedDeps,
   past: PastIncidents,
