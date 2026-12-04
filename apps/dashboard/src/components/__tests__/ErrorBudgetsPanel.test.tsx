@@ -115,11 +115,14 @@ describe('ErrorBudgetsPanel rows', () => {
     expect(screen.getByText(/30d/)).toBeDefined();
   });
 
-  test('shows a target finer than one decimal without rounding it up', () => {
-    h.slos = [{ ...row(), target: 0.9995 }];
+  test.each([
+    [0.9995, /target 99\.95% over/],
+    [0.99999999, /target 99\.999999% over/],
+  ])('shows target %s without rounding it up to 100%%', (target, expected) => {
+    h.slos = [{ ...row(), target }];
     render(<ErrorBudgetsPanel />);
 
-    expect(screen.getByText(/target 99\.95% over/)).toBeDefined();
+    expect(screen.getByText(expected)).toBeDefined();
   });
 
   test('shows remaining budget, current burn and the projected exhaustion', () => {

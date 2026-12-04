@@ -7,9 +7,13 @@ export function formatPercent(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
 }
 
-/** Formats an objective target such as 0.9995 as 99.95%. One decimal would round it to 100.0%. */
+/**
+ * Formats an objective target such as 0.9995 as 99.95%. One decimal would round it to 100.0%, and ten
+ * digits keep targets such as 0.99999999 below 100% while dropping float noise. Pinned to en-US so the
+ * decimal point matches `budgetLabel` in the same row.
+ */
 export function formatTarget(target: number): string {
-  return `${(target * 100).toLocaleString(undefined, { maximumFractionDigits: 5 })}%`;
+  return `${(target * 100).toLocaleString('en-US', { maximumFractionDigits: 10 })}%`;
 }
 
 /**
