@@ -14,9 +14,11 @@ permissions:
   contents: read
 
 jobs:
-  # Records and replays the demo here too, so a pull request opened on GitHub fails before merge.
+  # Records and replays the demo here too, so a pull request opened on GitHub fails before merge. On a
+  # push to main, docs-deploy.yml already records the demo it publishes, so this copy would only repeat it.
   demo:
     name: demo
+    if: github.event_name != 'push'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:

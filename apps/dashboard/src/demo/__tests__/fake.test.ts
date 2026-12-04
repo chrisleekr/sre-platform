@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { REFUSAL, rebase, respond, type Recording } from '../fake';
+import { FakeWebSocket, REFUSAL, rebase, respond, type Recording } from '../fake';
 import { requestKey } from '../keys';
 
 const recording: Recording = {
@@ -113,6 +113,16 @@ describe('demo fake API', () => {
       await respond(recording, 'GET', '/attachments/1', '').arrayBuffer(),
     );
     expect([...bytes]).toEqual([0x89, 0x50, 0x4e, 0x47]);
+  });
+
+  test('a socket closed before it connects never opens', async () => {
+    const socket = new FakeWebSocket('ws://demo.test');
+    const onopen = vi.fn();
+    socket.onopen = onopen;
+    socket.close();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(onopen).not.toHaveBeenCalled();
+    expect(socket.readyState).toBe(FakeWebSocket.CLOSED);
   });
 
   test('rebase only touches quoted ISO timestamps', () => {

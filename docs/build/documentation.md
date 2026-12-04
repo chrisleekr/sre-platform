@@ -56,7 +56,7 @@ drift from opposite ends.
 
 The live demo at `https://chrisleekr.github.io/sre-platform/demo/` is the real dashboard build with a fake `fetch` and WebSocket in front of it. The fake serves responses recorded from the real API at this commit, so the demo cannot drift from the product. It is read-only: any request that is not a GET or HEAD gets a 403.
 
-It is built by `docs-deploy.yml` on every push to main and weekly, and by `docs.yml` on pull requests opened on GitHub. A failed demo turns the run red, but the docs still deploy with the demo of the last successful run.
+It is built by `docs-deploy.yml` on every push to main and weekly, and by `docs.yml` on pull requests opened on GitHub. A failed demo turns the run red, but the docs still deploy with the demo of the last successful run, which can be older than the docs. With no earlier recording available, because none exists yet or it has expired, the docs deploy without a demo.
 
 Run it locally with `bash scripts/ci/demo.sh demo-site`, which needs Docker. It builds the dashboard, records the API from a throwaway stack, then replays the recording in a browser. View the result with `cd apps/dashboard && bunx vite preview --outDir ../../demo-site --base /sre-platform/demo/`.
 

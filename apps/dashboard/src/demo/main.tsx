@@ -30,7 +30,7 @@ function showBanner(): void {
     'The demo is read-only. It shows sample data recorded at one moment, and saves are not kept.';
   banner.setAttribute('role', 'status');
   banner.style.cssText =
-    'position:fixed;inset:0 0 auto 0;z-index:70;padding:8px 12px;text-align:center;font:500 13px/16px system-ui;background:#2c3e50;color:#ffffff';
+    'position:fixed;inset:0 0 auto 0;z-index:70;padding:8px 12px;text-align:center;font:500 13px/16px "Inter Variable",Inter,system-ui,sans-serif;background:var(--sre-ink);color:var(--sre-canvas)';
   document.body.prepend(banner);
   // The app shell is `fixed inset-0`. A transform makes #root the containing block for fixed
   // descendants, so the whole app sits below the banner without changing product code.
@@ -45,15 +45,18 @@ function showBanner(): void {
 
 async function install(): Promise<void> {
   const realFetch = window.fetch.bind(window);
-  const recording = (await (await realFetch(`${BASE}recording.json`)).json()) as Recording;
+  const response = await realFetch(`${BASE}recording.json`);
+  if (!response.ok) throw new Error(`demo recording failed to load: ${response.status}`);
+  const recording = (await response.json()) as Recording;
   window.fetch = (input, init) => {
-    const request = new Request(input, init);
-    const url = new URL(request.url);
+    // The URL is read without building a Request, which would consume a Request input's body.
+    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
     if (url.origin !== window.location.origin || !url.pathname.startsWith(`${API}/`))
       return realFetch(input, init);
-    return Promise.resolve(
-      respond(recording, request.method, url.pathname.slice(API.length), url.search),
-    );
+    const method = (
+      init?.method ?? (input instanceof Request ? input.method : 'GET')
+    ).toUpperCase();
+    return Promise.resolve(respond(recording, method, url.pathname.slice(API.length), url.search));
   };
   window.WebSocket = FakeWebSocket as unknown as typeof WebSocket;
   // Read by config.ts when it first loads, the same hook the container's runtime-config.js uses.
@@ -87,4 +90,10 @@ void install()
           '',
         ),
     };
+  })
+  .catch((error: unknown) => {
+    // The product UI cannot mount without the fake, so a static message replaces the blank page.
+    console.error(error);
+    const root = document.getElementById('root');
+    if (root) root.textContent = 'The demo could not load. Reload the page to try again.';
   });

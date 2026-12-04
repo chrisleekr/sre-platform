@@ -125,10 +125,11 @@ async function main(): Promise<void> {
       userId: user.id,
       now: new Date(),
     });
-    await fetch(`${apiBase}/me/welcome/dismiss`, {
+    const dismissed = await fetch(`${apiBase}/me/welcome/dismiss`, {
       method: 'POST',
       headers: { authorization: `Bearer ${session.token}` },
     });
+    if (!dismissed.ok) throw new Error(`welcome dismissal failed with ${dismissed.status}`);
 
     log('crawling');
     browser = await chromium.launch();
@@ -179,7 +180,8 @@ async function main(): Promise<void> {
           return route.fulfill({ status: 200, headers: cors, json: { permalink: null } });
         }
         const response = await route.fetch();
-        if (response.status() >= 500)
+        // A recorded 401 would sign the demo visitor out on replay.
+        if (response.status() >= 500 || response.status() === 401)
           failures.push(`${response.status()} for ${method} ${url.href}`);
         const contentType = response.headers()['content-type'] ?? 'application/octet-stream';
         const text = /json|text/.test(contentType);
@@ -253,17 +255,18 @@ async function main(): Promise<void> {
     const text = JSON.stringify(recording);
     const leaks = findLeaks(text, { 'session token': session.token, 'master key': masterKey });
     if (leaks.length) throw new Error(`recording would publish: ${leaks.join(', ')}`);
+    // Checked before the write so a failed crawl keeps the previous good recording.
+    if (failures.length)
+      throw new Error(`the real dashboard logged errors:\n${[...new Set(failures)].join('\n')}`);
     writeFileSync(OUT!, text);
     log(
       `recorded ${Object.keys(responses).length} responses over ${seen.size} pages, ${(text.length / 1024).toFixed(0)} KiB, in ${((Date.now() - started) / 1000).toFixed(0)}s`,
     );
-    if (failures.length)
-      throw new Error(`the real dashboard logged errors:\n${[...new Set(failures)].join('\n')}`);
   } finally {
-    await browser?.close();
+    // Every step runs and none throws, so containers always stop and the original error survives.
+    await Promise.allSettled([browser?.close()]);
     for (const child of children) child.stop();
-    await appDb?.close();
-    await adminDb?.close();
+    await Promise.allSettled([appDb?.close(), adminDb?.close()]);
     redis?.disconnect();
     await Promise.allSettled([stack.postgres.stop(), stack.valkey.stop()]);
   }

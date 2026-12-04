@@ -63,7 +63,7 @@ export async function exerciseControls(
       .evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
     for (const value of values) {
       if (
-        !(await select.selectOption(value).then(
+        !(await select.selectOption(value, { timeout: 2_000 }).then(
           () => true,
           () => false,
         ))

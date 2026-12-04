@@ -76,6 +76,8 @@ export class FakeWebSocket extends EventTarget {
   constructor(readonly url: string) {
     super();
     setTimeout(() => {
+      // close() may have run first, and a closed socket must not open.
+      if (this.readyState !== FakeWebSocket.CONNECTING) return;
       this.readyState = FakeWebSocket.OPEN;
       this.onopen?.(new Event('open'));
     });
