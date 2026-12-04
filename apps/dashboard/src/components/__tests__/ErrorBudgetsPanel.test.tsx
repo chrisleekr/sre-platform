@@ -118,6 +118,7 @@ describe('ErrorBudgetsPanel rows', () => {
   test.each([
     [0.9995, /target 99\.95% over/],
     [0.99999999, /target 99\.999999% over/],
+    [0.9999999999999, /target 99\.99999999999% over/],
   ])('shows target %s without rounding it up to 100%%', (target, expected) => {
     h.slos = [{ ...row(), target }];
     render(<ErrorBudgetsPanel />);
