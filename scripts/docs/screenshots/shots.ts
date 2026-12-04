@@ -78,7 +78,7 @@ export const SHOTS: Shot[] = [
     path: '/local-dev',
     waitFor: 'main',
     anonymous: true,
-    expectedHeading: 'Local dev (dev@example.test)',
+    expectedHeading: 'Acme Engineering',
   },
   { file: 'login', path: '/login', waitFor: 'main', anonymous: true },
   {

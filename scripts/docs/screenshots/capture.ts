@@ -10,7 +10,6 @@ import { join } from 'node:path';
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
   incidents,
-  identityProviderDomains,
   identityProviders,
   makeDb,
   makeSecretStore,
@@ -22,6 +21,7 @@ import {
 import { Queue, makeSnapshotCache } from '../../../packages/queue/src/index';
 import { eq } from 'drizzle-orm';
 import { seedDemoData } from './demo-data';
+import { seedPendingDomain } from './demo-admin';
 import { captureFullPage } from './full-page';
 import { prepareTopologyCapture } from './topology-capture';
 import * as incidentCapture from './incident-capture';
@@ -383,12 +383,7 @@ async function main(): Promise<void> {
       .where(eq(users.email, LOGIN_EMAIL))
       .limit(1);
     if (!user) throw new Error('sign-in did not provision a user');
-    const [binding] = await adminDb.db
-      .select({ providerId: tenantIdentityBindings.providerId })
-      .from(tenantIdentityBindings)
-      .where(eq(tenantIdentityBindings.tenantId, tenant.id))
-      .limit(1);
-    if (!binding) throw new Error('sign-in did not bind an identity method');
+    await seedPendingDomain(adminDb.db, tenant.id, NOW);
     const screenshotProviders = [
       {
         id: randomUUID(),
@@ -421,13 +416,6 @@ async function main(): Promise<void> {
         claimValue: null,
       })),
     );
-    await adminDb.db.insert(identityProviderDomains).values({
-      providerId: binding.providerId,
-      domain: 'example.test',
-      status: 'pending',
-      challenge: 'sre-platform-verification-example',
-      lastCheckedAt: NOW,
-    });
 
     log('seeding the demo tenant');
     appDb = makeDb(stack.appDbUrl);
@@ -438,6 +426,7 @@ async function main(): Promise<void> {
       adminDb: adminDb.db,
       queue,
       cache: makeSnapshotCache(redis),
+      redis,
       secrets: makeSecretStore(appDb.db, masterKey),
       tenantId: tenant.id,
       userId: user.id,

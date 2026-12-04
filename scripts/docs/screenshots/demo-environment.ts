@@ -13,6 +13,7 @@ import {
   type SecretStore,
 } from '../../../packages/db/src/index';
 import type { Queue, SnapshotCache } from '../../../packages/queue/src/index';
+import type { Redis } from 'ioredis';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -26,6 +27,8 @@ export interface DemoSeedDeps {
   /** Real queue against the ephemeral Valkey: the opener enqueues a triage job nobody consumes. */
   queue: Queue;
   cache: SnapshotCache;
+  /** The ephemeral Valkey, for product caches the seed fills so nothing calls a real provider. */
+  redis: Redis;
   /** Encrypted credential store, so the saved data sources read as connected rather than broken. */
   secrets: SecretStore;
   tenantId: string;

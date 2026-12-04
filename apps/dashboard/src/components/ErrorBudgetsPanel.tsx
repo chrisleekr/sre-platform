@@ -1,7 +1,7 @@
 import { HIGH_RISK_BUDGET_THRESHOLD } from '@sre/contracts';
 import { useSession } from '../auth';
 import { config } from '../config';
-import { budgetLabel, formatPercent } from '../lib/budget-format';
+import { budgetLabel, formatTarget } from '../lib/budget-format';
 import { formatAbsoluteTime, relativeTime } from '../lib/time';
 import type { SloEvaluation, SloRow } from '../lib/types';
 import { useSloStatus } from '../lib/useSloStatus';
@@ -108,7 +108,7 @@ function BudgetRow({ slo, now }: { slo: SloRow; now: number }) {
         <p className="text-sm font-semibold text-ink">{slo.name}</p>
         <p className="text-sm text-ink-secondary">{slo.service}</p>
         <p className="text-xs text-ink-muted">
-          {slo.sliType} target {formatPercent(slo.target)} over {slo.windowDays}d
+          {slo.sliType} target {formatTarget(slo.target)} over {slo.windowDays}d
         </p>
         {!slo.enabled && (
           <span className="rounded-full bg-surface-subtle px-2 py-0.5 text-xs font-semibold text-ink-muted">

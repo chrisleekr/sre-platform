@@ -16,15 +16,15 @@ import {
 } from '../../../packages/db/src/index';
 import { and, eq, sql } from 'drizzle-orm';
 import type { DemoSeedDeps } from './demo-environment';
-import { demoIncidentEvidence } from './demo-evidence';
+import { demoIncidentEvidence, seedEvidence, supportingEvidence } from './demo-evidence';
 
 const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
+export const HOUR = 60 * MINUTE;
 
-interface DemoIncidentInput {
+export interface DemoIncidentInput {
   fingerprint: string;
   service: string;
-  severity: string;
+  severity: 'sev1' | 'sev2' | 'sev3';
   title: string;
   alertName: string;
   channel: string;
@@ -37,7 +37,7 @@ interface DemoIncidentInput {
  * Opens an incident through the platform's only ingress, with the Slack binding a real alert would
  * carry. The returned id is used to attach the conversation and the assessment.
  */
-async function openDemoIncident(
+export async function openDemoIncident(
   deps: DemoSeedDeps,
   input: DemoIncidentInput,
 ): Promise<{ incidentId: string; openedAt: Date }> {
@@ -98,7 +98,7 @@ async function openDemoIncident(
   return { incidentId: result.incidentId, openedAt };
 }
 
-interface ConversationTurn {
+export interface ConversationTurn {
   author: string;
   kind?: string;
   content: string;
@@ -108,7 +108,7 @@ interface ConversationTurn {
 }
 
 /** Appends a conversation to an incident. Message ordering is what the hub keyset reader shows. */
-async function appendConversation(
+export async function appendConversation(
   deps: DemoSeedDeps,
   incidentId: string,
   openedAt: Date,
@@ -136,7 +136,7 @@ export async function seedLeadIncident(deps: DemoSeedDeps): Promise<string> {
   const { incidentId, openedAt } = await openDemoIncident(deps, {
     fingerprint: 'demo-checkout-latency',
     service: 'checkout-api',
-    severity: 'critical',
+    severity: 'sev1',
     title: 'Checkout p99 latency above 2s for 10 minutes',
     alertName: 'CheckoutLatencyHigh',
     channel: 'C-ALERTS-PROD',
@@ -164,7 +164,7 @@ export async function seedLeadIncident(deps: DemoSeedDeps): Promise<string> {
       triggerAutomatic: true,
       triggerMonitorKey: 'prometheus:CheckoutLatencyHigh',
       provider: 'anthropic',
-      engineModel: 'claude-opus-4-8',
+      engineModel: 'claude-opus-5-5',
       turnBudget: 8,
       outcome: 'conclusive',
       // The table requires an outcome, a result, and a completion time together, so a finished run
@@ -191,7 +191,7 @@ export async function seedLeadIncident(deps: DemoSeedDeps): Promise<string> {
       .update(incidents)
       .set({
         engineProvider: 'anthropic',
-        engineModel: 'claude-opus-4-8',
+        engineModel: 'claude-opus-5-5',
         trustedAssessmentRunId: runId,
         assessmentEvidenceIds: evidenceIds,
         confidence: 78,
@@ -347,11 +347,13 @@ async function seedPendingApproval(
 }
 
 /** The rest of the queue: one incident per state a responder needs to recognise on sight. */
-export async function seedSupportingIncidents(deps: DemoSeedDeps): Promise<void> {
+export async function seedSupportingIncidents(
+  deps: DemoSeedDeps,
+): Promise<{ orders: string; search: string; session: string }> {
   const mitigated = await openDemoIncident(deps, {
     fingerprint: 'demo-orders-queue-depth',
     service: 'orders-service',
-    severity: 'high',
+    severity: 'sev2',
     title: 'Order queue depth above 5000 for 15 minutes',
     alertName: 'OrderQueueBacklog',
     channel: 'C-ALERTS-PROD',
@@ -364,7 +366,7 @@ export async function seedSupportingIncidents(deps: DemoSeedDeps): Promise<void>
       .update(incidents)
       .set({
         engineProvider: 'anthropic',
-        engineModel: 'claude-opus-4-8',
+        engineModel: 'claude-opus-5-5',
         confidence: 84,
         rcaSummary:
           'A stuck consumer held its partition lease after a network blip and stopped acknowledging. ' +
@@ -384,6 +386,12 @@ export async function seedSupportingIncidents(deps: DemoSeedDeps): Promise<void>
         assessmentUpdatedAt: new Date(deps.now.getTime() - 60 * MINUTE),
       })
       .where(eq(incidents.id, mitigated.incidentId)),
+  );
+  await seedEvidence(
+    deps,
+    mitigated.incidentId,
+    mitigated.openedAt,
+    supportingEvidence(mitigated.openedAt).orders,
   );
   await appendConversation(deps, mitigated.incidentId, mitigated.openedAt, [
     {
@@ -409,7 +417,7 @@ export async function seedSupportingIncidents(deps: DemoSeedDeps): Promise<void>
   const resolved = await openDemoIncident(deps, {
     fingerprint: 'demo-search-errors',
     service: 'search-api',
-    severity: 'medium',
+    severity: 'sev3',
     title: 'Search error rate above 5% for 5 minutes',
     alertName: 'SearchErrorRateHigh',
     channel: 'C-ALERTS-PROD',
@@ -422,7 +430,7 @@ export async function seedSupportingIncidents(deps: DemoSeedDeps): Promise<void>
       .update(incidents)
       .set({
         engineProvider: 'anthropic',
-        engineModel: 'claude-opus-4-8',
+        engineModel: 'claude-opus-5-5',
         confidence: 91,
         rcaSummary:
           'An upstream index rebuild removed the product catalogue alias for 4 minutes. Search queries ' +
@@ -440,10 +448,17 @@ export async function seedSupportingIncidents(deps: DemoSeedDeps): Promise<void>
       .where(eq(incidents.id, resolved.incidentId)),
   );
 
+  await seedEvidence(
+    deps,
+    resolved.incidentId,
+    resolved.openedAt,
+    supportingEvidence(resolved.openedAt).search,
+  );
+
   const degraded = await openDemoIncident(deps, {
     fingerprint: 'demo-session-store-memory',
     service: 'session-store',
-    severity: 'high',
+    severity: 'sev2',
     title: 'Session store memory above 90%',
     alertName: 'SessionStoreMemoryHigh',
     channel: 'C-ALERTS-PLATFORM',
@@ -457,6 +472,12 @@ export async function seedSupportingIncidents(deps: DemoSeedDeps): Promise<void>
       .set({ investigationStatus: 'degraded' })
       .where(eq(incidents.id, degraded.incidentId)),
   );
+  await seedEvidence(
+    deps,
+    degraded.incidentId,
+    degraded.openedAt,
+    supportingEvidence(degraded.openedAt).session,
+  );
   await appendConversation(deps, degraded.incidentId, degraded.openedAt, [
     {
       author: 'agent',
@@ -467,4 +488,9 @@ export async function seedSupportingIncidents(deps: DemoSeedDeps): Promise<void>
       minutesAfterOpen: 2,
     },
   ]);
+  return {
+    orders: mitigated.incidentId,
+    search: resolved.incidentId,
+    session: degraded.incidentId,
+  };
 }

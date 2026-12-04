@@ -1,6 +1,6 @@
 import type { CredentialGetter } from '../lib/request-credentials';
 import { useFetchResource } from '../lib/useFetchResource';
-import { budgetLabel } from '../lib/budget-format';
+import { budgetLabel, formatTarget } from '../lib/budget-format';
 import { formatAbsoluteTime } from '../lib/time';
 import type { SloRow } from '../lib/slo-types';
 
@@ -53,9 +53,7 @@ export function TopologyReliability({
         <details key={objective.name} className="mt-2 rounded border border-line p-2 text-xs">
           <summary className="cursor-pointer font-medium">{objective.name}</summary>
           <p className="mt-1">
-            Target{' '}
-            {(objective.target * 100).toLocaleString(undefined, { maximumFractionDigits: 5 })}% over{' '}
-            {objective.windowDays} days
+            Target {formatTarget(objective.target)} over {objective.windowDays} days
           </p>
           {objective.evaluation ? (
             <>
