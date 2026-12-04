@@ -54,7 +54,7 @@ drift from opposite ends.
 
 ## 3. The demo is generated, never hand-made
 
-The live demo at `https://chrisleekr.github.io/sre-platform/demo/` is the real dashboard build with a fake `fetch` and WebSocket in front of it. The fake serves responses recorded from the real API at this commit, so the demo cannot drift from the product. It is read-only: any request that is not a GET or HEAD gets a 403.
+The live demo at `https://chrisleekr.github.io/sre-platform/demo/` is the real dashboard build with a fake `fetch` and WebSocket in front of it. The fake serves responses recorded from the real API at the commit the demo was built from, so the demo matches the product at that commit. It is read-only: any request that is not a GET or HEAD gets a 403.
 
 It is built by `docs-deploy.yml` on every push to main and weekly, and by `docs.yml` on pull requests opened on GitHub. A failed demo turns the run red, but the docs still deploy with the demo of the last successful run, which can be older than the docs. With no earlier recording available, because none exists yet or it has expired, the docs deploy without a demo.
 

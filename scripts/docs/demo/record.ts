@@ -264,11 +264,20 @@ async function main(): Promise<void> {
     );
   } finally {
     // Every step runs and none throws, so containers always stop and the original error survives.
-    await Promise.allSettled([browser?.close()]);
-    for (const child of children) child.stop();
-    await Promise.allSettled([appDb?.close(), adminDb?.close()]);
-    redis?.disconnect();
-    await Promise.allSettled([stack.postgres.stop(), stack.valkey.stop()]);
+    // Async wrappers turn a synchronous throw from stop() or disconnect() into a rejection.
+    const results = [
+      ...(await Promise.allSettled([browser?.close()])),
+      ...(await Promise.allSettled(children.map(async (child) => child.stop()))),
+      ...(await Promise.allSettled([
+        appDb?.close(),
+        adminDb?.close(),
+        (async () => redis?.disconnect())(),
+      ])),
+      ...(await Promise.allSettled([stack.postgres.stop(), stack.valkey.stop()])),
+    ];
+    // Reported, not thrown: a throwaway container that failed to stop does not void a good recording.
+    for (const result of results)
+      if (result.status === 'rejected') console.error('demo cleanup step failed:', result.reason);
   }
 }
 
