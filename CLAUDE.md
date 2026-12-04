@@ -76,3 +76,4 @@ Kubernetes via Helm and Argo CD. Docker Compose for local development.
   the merge request.
 - Cite an issue or merge request number in code, tests, docs or commit messages. State the reason
   itself.
+- Add demo behaviour outside `apps/dashboard/src/demo/` and the demo Vite plugin, or hand-edit or commit demo data. Change the seed in `scripts/docs/screenshots/demo-*.ts`.

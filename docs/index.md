@@ -3,6 +3,8 @@
 An alert fires in Slack. The platform investigates it the way a senior engineer would, and replies
 in the same thread with what it found and what it recommends.
 
+[Try the live demo](https://chrisleekr.github.io/sre-platform/demo/)
+
 ![The dashboard](assets/screenshots/overview-light.png#only-light)
 ![The dashboard](assets/screenshots/overview-dark.png#only-dark)
 

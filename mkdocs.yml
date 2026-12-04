@@ -26,6 +26,8 @@ exclude_docs: |
 
 theme:
   name: material
+  # Holds the 404 page that forwards demo deep links to the demo app shell.
+  custom_dir: overrides
   features:
     # Top-level sections become tabs across the top; their children fill the sidebar.
     - navigation.tabs

@@ -41,7 +41,10 @@ export function TopologySubjectImpact({
       onRetry={impact.retry}
       onSelect={(name, key) => {
         if (key && graph.operational.subjects.some((item) => item.key === key)) onSelect(key);
-        else window.location.assign(`/w/topology?catalogService=${encodeURIComponent(name)}`);
+        else
+          window.location.assign(
+            `${import.meta.env.BASE_URL}w/topology?catalogService=${encodeURIComponent(name)}`,
+          );
       }}
     />
   );

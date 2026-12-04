@@ -121,7 +121,7 @@ function SelectedIncident({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <a
           className="font-medium text-accent underline"
-          href={`/w/incidents/${encodeURIComponent(incidentId)}`}
+          href={`${import.meta.env.BASE_URL}w/incidents/${encodeURIComponent(incidentId)}`}
         >
           Open incident
         </a>

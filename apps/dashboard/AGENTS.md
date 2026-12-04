@@ -24,3 +24,5 @@ its documented contract together if the user approves a new design decision.
 For shared visual changes, also run `bun run test:modal-layout`, the relevant feature browser
 checks, and `bun scripts/docs/screenshots/capture.ts`. The full capture must succeed before
 replacing screenshots. Never capture customer data for documentation.
+
+A new route needs seed data in `scripts/docs/screenshots/demo-*.ts` and a link from an existing page, or an `EXCLUDED` entry with a reason in `scripts/docs/demo/routes.ts`. Never fake data in `src/demo/`. Product code never imports `src/demo` or checks the `demo` mode.

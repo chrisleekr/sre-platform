@@ -188,7 +188,7 @@ export function TopologyExplorer({
             required. Check connection access and discovery coverage if evidence is missing.
           </p>
           <a
-            href="/w/connectors"
+            href={`${import.meta.env.BASE_URL}w/connectors`}
             className="mt-3 inline-block text-sm font-medium text-accent underline"
           >
             Review connections

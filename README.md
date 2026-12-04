@@ -8,7 +8,7 @@ SRE Platform is an AI incident investigation platform built to reduce investigat
 It gathers context from your connected tools, weighs likely causes, and recommends the next step
 in your incident conversation.
 
-[Get started](docs/get-started/local-development.md) · [Connect your tools](docs/connectors/index.md) · [Documentation](docs/index.md)
+[Get started](docs/get-started/local-development.md) · [Connect your tools](docs/connectors/index.md) · [Documentation](docs/index.md) · [Try the live demo](https://chrisleekr.github.io/sre-platform/demo/)
 
 Full-page captures from the demo workspace. Select an image to view it at full resolution.
 

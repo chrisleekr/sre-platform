@@ -11,3 +11,5 @@ bun.lockb
 *.md
 # Drizzle-generated migrations and journal.
 packages/db/migrations
+# Jinja templates; Prettier reflows the template tags into unreadable lines.
+overrides

@@ -1,0 +1,20 @@
+{#- Mirrors the stock material 404 page and adds the demo deep-link forwarder. -#}
+{% extends "main.html" %}
+
+{% block extrahead %}
+  {{ super() }}
+  <script>
+    // Pages has no per-path fallback; send demo deep links to the app shell, which restores them.
+    (function () {
+      var base = new URL('demo/', '{{ config.site_url }}').pathname;
+      var path = window.location.pathname;
+      if (path.indexOf(base) === 0 && path !== base) {
+        window.location.replace(base + '?p=' + encodeURIComponent(path.slice(base.length) + window.location.search + window.location.hash));
+      }
+    })();
+  </script>
+{% endblock %}
+
+{% block content %}
+  <h1>404 - Not found</h1>
+{% endblock %}

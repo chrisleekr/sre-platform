@@ -52,12 +52,31 @@ Because each image is named after its step, a renamed step also renames its file
 build below then fails on the page that still points at the old name. The two checks catch the same
 drift from opposite ends.
 
-## 3. The strict build refuses broken references
+## 3. The demo is generated, never hand-made
+
+The live demo at `https://chrisleekr.github.io/sre-platform/demo/` is the real dashboard build with a fake `fetch` and WebSocket in front of it. The fake serves responses recorded from the real API at the commit the demo was built from, so the demo matches the product at that commit. It is read-only: any request that is not a GET or HEAD gets a 403.
+
+It is built by `docs-deploy.yml` on every push to main and weekly, and by `docs.yml` on pull requests opened on GitHub. A failed demo turns the run red, but the docs still deploy with the demo of the last successful run, which can be older than the docs. With no earlier recording available, because none exists yet or it has expired, the docs deploy without a demo.
+
+Run it locally with `bash scripts/ci/demo.sh demo-site`, which needs Docker. It builds the dashboard, records the API from a throwaway stack, then replays the recording in a browser. View the result with `cd apps/dashboard && bunx vite preview --outDir ../../demo-site --base /sre-platform/demo/`.
+
+Each failure names its fix:
+
+- `demo: no recorded response for ...` means a page asked for something the recording never saw. Add seed data in `scripts/docs/screenshots/demo-*.ts`, or link the page from one the crawl reaches.
+- `route ... is not in the demo` means no crawled page links to it. Link it, or add it to `EXCLUDED` with a reason in `scripts/docs/demo/routes.ts`.
+- A leak names the pattern it matched, such as a token, a private key or a real email domain. Change the seed, never the recording.
+- A page error, a console error, or an unclickable control names the page it happened on.
+
+`bun run check:demo-isolation`, which runs in the build lane after `bun run build`, keeps the demo out of the product. It fails if the production dashboard build contains demo code, if product code references the demo, if server code mentions it, if a `recording.json` is committed, or if dashboard code has a root-relative link that would leave the demo sub-path.
+
+Known limits: the replay does not click controls inside dialogs or non-default tabs, does not type into text inputs, and does not submit forms.
+
+## 4. The strict build refuses broken references
 
 `mkdocs build --strict` fails on a broken internal link, a missing image, or a page absent from the
 navigation. Any of those is an error, not a warning.
 
-## 4. Prose rules are enforced, not requested
+## 5. Prose rules are enforced, not requested
 
 `bun run docs:lint` fails on em dashes, tracker and decision-record references, and source paths.
 The source-path rule exists because a reader of the user guide has no checkout. Pages under

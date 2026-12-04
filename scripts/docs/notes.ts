@@ -57,6 +57,8 @@ export const CI_GATE_NOTES: Record<string, string> = {
   'bun run test:ci:ui':
     'The dashboard suites, on the real Node the pipeline installs. The lane reaches no Postgres and no Valkey and starts no container, and the same file-set check enforces that boundary from both sides.',
   'bun run build': 'Every workspace builds.',
+  'bun run check:demo-isolation':
+    'The production dashboard build holds no demo code, product and server code never reference the demo, no demo recording is committed, and dashboard code has no root-relative link.',
   'uv lock --check': 'The documentation Python lockfile matches `pyproject.toml`.',
   'uv run --locked --group docs mkdocs build --strict':
     'Strict documentation build: broken links, stale navigation, or a missing snippet fail here.',

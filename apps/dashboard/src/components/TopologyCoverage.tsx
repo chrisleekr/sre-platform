@@ -35,7 +35,7 @@ export function TopologyCoverage({ sources }: { sources: Coverage[] }) {
           >
             <a
               className="text-accent underline"
-              href={`/w/connectors?connection=${encodeURIComponent(source.dataSourceId)}`}
+              href={`${import.meta.env.BASE_URL}w/connectors?connection=${encodeURIComponent(source.dataSourceId)}`}
             >
               {source.dataSourceName}
             </a>
