@@ -80,7 +80,10 @@ export function TopologyReliability({
           </pre>
         </details>
       ))}
-      <a href="/w/error-budgets" className="mt-2 inline-block text-xs text-accent underline">
+      <a
+        href={`${import.meta.env.BASE_URL}w/error-budgets`}
+        className="mt-2 inline-block text-xs text-accent underline"
+      >
         Open error budgets
       </a>
     </section>

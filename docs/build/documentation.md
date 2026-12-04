@@ -67,7 +67,7 @@ Each failure names its fix:
 - A leak names the pattern it matched, such as a token, a private key or a real email domain. Change the seed, never the recording.
 - A page error, a console error, or an unclickable control names the page it happened on.
 
-`bun run check:demo-isolation`, which runs in the build lane after `bun run build`, keeps the demo out of the product. It fails if the production dashboard build contains demo code, if product code references the demo, if server code mentions it, or if a `recording.json` is committed.
+`bun run check:demo-isolation`, which runs in the build lane after `bun run build`, keeps the demo out of the product. It fails if the production dashboard build contains demo code, if product code references the demo, if server code mentions it, if a `recording.json` is committed, or if dashboard code has a root-relative link that would leave the demo sub-path.
 
 Known limits: the replay does not click controls inside dialogs or non-default tabs, does not type into text inputs, and does not submit forms.
 

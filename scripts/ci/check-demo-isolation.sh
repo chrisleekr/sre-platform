@@ -12,3 +12,5 @@ if grep -rnE "from ['\"][./]*demo/|import\(['\"][./]*demo/|MODE[[:space:]]*===[[
 if grep -rniwE 'demo' apps/api/src apps/surface-worker/src apps/triage-worker/src apps/dev-tunnels/src packages/*/src; then echo 'Server code mentions the demo; keep demo behaviour in apps/dashboard/src/demo.' >&2; exit 1; fi
 # Demo data comes from the seed on every deploy; a committed recording goes stale. A CI checkout holds only committed files.
 if find . \( -name node_modules -o -name .git -o -name .claude -o -path ./demo-site \) -prune -o -name recording.json -print | grep .; then echo 'Do not commit demo recordings; change the seed in scripts/docs/screenshots.' >&2; exit 1; fi
+# The demo is served under a sub-path, and a root-relative link bypasses the router basename and leaves the demo.
+if grep -rnE "href=[{]?[\"'\`]/|location\.assign\([\"'\`]/" apps/dashboard/src | grep -vE '^apps/dashboard/src/demo/|__tests__'; then echo 'Root-relative link in dashboard code; prefix it with import.meta.env.BASE_URL or use the router.' >&2; exit 1; fi

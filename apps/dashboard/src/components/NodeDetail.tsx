@@ -90,7 +90,7 @@ export function NodeDetail({
                 {' · '}
                 <a
                   className="text-accent underline"
-                  href={`/w/connectors?connection=${encodeURIComponent(scope.dataSourceId)}`}
+                  href={`${import.meta.env.BASE_URL}w/connectors?connection=${encodeURIComponent(scope.dataSourceId)}`}
                 >
                   Connection
                 </a>
@@ -243,7 +243,7 @@ export function NodeDetail({
                 <span className="text-xs text-ink-muted">{i.status}</span>
                 {i.title && (
                   <a
-                    href={`/w/incidents/${i.id}`}
+                    href={`${import.meta.env.BASE_URL}w/incidents/${i.id}`}
                     className="basis-full text-xs text-accent underline"
                   >
                     {i.title}

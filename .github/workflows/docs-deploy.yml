@@ -103,9 +103,10 @@ jobs:
           if [ "$DEMO_RESULT" = success ]; then id="$GITHUB_RUN_ID"; else id="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow docs-deploy.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')"; fi
           echo "run-id=$id" >> "$GITHUB_OUTPUT"
 
-      # With no earlier success to fall back to, the docs still deploy, without a demo.
+      # With no earlier success to fall back to, or a fallback run whose demo-site artifact is missing or expired, the docs still deploy, without a demo. Only the fallback download may fail; the current run's own artifact must exist.
       - name: Add the demo
         if: ${{ steps.demo.outputs.run-id != '' }}
+        continue-on-error: ${{ needs.demo.result != 'success' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: demo-site
