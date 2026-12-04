@@ -142,6 +142,9 @@ const NON_GATE_SCRIPTS = [
   // collapse the table into six rows naming the lanes and lose every per-gate note.
   'verify.sh',
   'check-live-test-scripts.sh',
+  'check-demo-isolation.sh',
+  // Records and replays the demo in the GitHub docs workflows; documented in docs/build/documentation.md.
+  'demo.sh',
   'docker-build.sh',
   'docker-smoke.sh',
   'docker-wait.sh',

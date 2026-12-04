@@ -5,6 +5,11 @@ name: Docs Deploy
 on:
   push:
     branches: [main]
+  # Weekly re-record catches breakage no commit causes, since the harness pulls the floating tags
+  # `pgvector/pgvector:pg16` and `valkey/valkey:9` and Chromium changes. It also keeps a fresh artifact
+  # so the last-good fallback never ages past the 90-day artifact retention.
+  schedule:
+    - cron: '0 3 * * 1'
   workflow_dispatch:
 
 concurrency:
@@ -14,11 +19,48 @@ concurrency:
 permissions: {}
 
 jobs:
+  # The demo is recorded from the real API, so it runs apart from the docs build and its result is
+  # checked by `build` below.
+  demo:
+    name: demo
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .tool-versions
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install Chromium
+        run: bunx playwright install --with-deps chromium
+
+      - name: Record and build the demo
+        run: bash scripts/ci/demo.sh demo-site
+
+      - name: Upload demo
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: demo-site
+          path: demo-site
+          if-no-files-found: error
+
   # Build and deploy are separate jobs so the docs build never shares a job with the OIDC minting
   # credential, and so re-running the deploy alone cannot upload a second `github-pages` artifact,
   # which deploy-pages refuses with "Multiple artifacts named 'github-pages'".
   build:
     name: build
+    needs: demo
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
@@ -26,8 +68,10 @@ jobs:
       # be re-listed. `contents: read` is what actions/checkout authenticates its fetch with;
       # `pages: read` is what configure-pages needs to read the Pages config. No `pages: write` and
       # no `id-token`: this job runs third-party PyPI code and must not hold publish credentials.
+      # `actions: read` lets it find and download the demo artifact, including from an earlier run.
       contents: read
       pages: read
+      actions: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,6 +93,26 @@ jobs:
       - name: Build documentation
         run: bash scripts/ci/docs.sh
 
+      # A failed demo must not hold back the docs, so fall back to the demo of the last fully successful run. That run's own demo job succeeded, so its artifact is a real recording.
+      - name: Choose the demo run
+        id: demo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEMO_RESULT: ${{ needs.demo.result }}
+        run: |
+          if [ "$DEMO_RESULT" = success ]; then id="$GITHUB_RUN_ID"; else id="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow docs-deploy.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')"; fi
+          echo "run-id=$id" >> "$GITHUB_OUTPUT"
+
+      # With no earlier success to fall back to, the docs still deploy, without a demo.
+      - name: Add the demo
+        if: ${{ steps.demo.outputs.run-id != '' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: demo-site
+          path: site/demo
+          run-id: ${{ steps.demo.outputs.run-id }}
+          github-token: ${{ github.token }}
+
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
@@ -60,7 +124,9 @@ jobs:
     # workflow_dispatch accepts any ref. The github-pages environment already restricts deployments
     # to main, but that is a repository setting that can be removed without touching this file, so
     # the rule is kept in code as well. The build above still runs, acting as a branch build check.
-    if: github.ref == 'refs/heads/main'
+    # The explicit result check keeps a failed `demo` job (an upstream of `build`) from skipping the
+    # deploy, whichever way the implicit `success()` treats indirect needs.
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-26.04
     # deploy-pages polls for up to its default 600000 ms. A 10 minute job budget would let GitHub
     # kill the job mid-deploy and report a timeout instead of the actual failure.

@@ -3,6 +3,9 @@
 @import '@fontsource/ibm-plex-mono/400.css';
 @import '@fontsource/ibm-plex-mono/500.css';
 
+/* Demo-only code must not add utilities to the production stylesheet. */
+@source not "./demo";
+
 @theme inline {
   --color-canvas: var(--sre-canvas);
   --color-surface: var(--sre-surface);

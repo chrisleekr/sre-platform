@@ -82,99 +82,103 @@ const legacyPanels = [
   'settings',
 ];
 
-export const router = createBrowserRouter([
-  { path: '/', element: <LandingPage /> },
-  { path: '/sign-in', element: <LandingPage /> },
-  { path: '/login', element: <LoginPage /> },
-  { path: '/auth/callback', element: <AuthCallback /> },
-  { path: '/auth/verify-email', element: <VerifyEmailPage /> },
-  {
-    path: '/w/select',
-    element: (
-      <RequireAuth>
-        <WorkspaceChooserPage />
-      </RequireAuth>
-    ),
-  },
-  {
-    path: '/get-started',
-    children: [
-      { index: true, element: <WorkspaceSetupPage /> },
-      { path: '*', element: <Navigate to="/get-started" replace /> },
-    ],
-  },
-  { path: '/welcome', element: <Navigate to="/w" replace /> },
-  { path: '/workspace-suspended', element: <WorkspaceAccessPage title="Workspace suspended" /> },
-  {
-    path: '/workspace-deleting',
-    element: (
-      <RequireAuth>
-        <WorkspaceDeletionPage />
-      </RequireAuth>
-    ),
-  },
-  { path: '/workspace-removed', element: <WorkspaceAccessPage title="Access removed" /> },
-  {
-    path: '/workspace-directory-unverified',
-    element: <WorkspaceAccessPage title="Email domain not verified" />,
-  },
-  {
-    path: '/workspace-directory-required',
-    element: <WorkspaceAccessPage title="Sign in with your workspace directory" />,
-  },
-  {
-    path: '/w',
-    element: (
-      <RequireWorkspace>
-        <AuthedLayout />
-      </RequireWorkspace>
-    ),
-    children: [
-      { index: true, element: <DashboardPanel /> },
-      { path: 'incidents', element: <IncidentsPanel /> },
-      { path: 'signals', element: <SignalsPanel /> },
-      { path: 'infrastructure', element: <InfrastructurePanel /> },
-      { path: 'deployments', element: <DeploymentsPanel /> },
-      { path: 'changes', element: <ChangesPanel /> },
-      { path: 'topology', element: <TopologyPanel /> },
-      { path: 'reliability', element: <ReliabilityPanel /> },
-      { path: 'reliability/weekly', element: <ReliabilityPanel mode="weekly" /> },
-      { path: 'error-budgets', element: <ErrorBudgetsPanel /> },
-      { path: 'connectors', element: <ConnectorsPanel /> },
-      { path: 'surfaces', element: <InboundPanel /> },
-      { path: 'usage', element: <UsagePanel /> },
-      { path: 'work-queue', element: <WorkQueuePanel /> },
-      { path: 'settings', element: <Navigate to="/w/settings/workspace" replace /> },
-      { path: 'settings/workspace', element: <WorkspaceSettingsPage /> },
-      { path: 'settings/authentication', element: <AuthenticationSettingsPage /> },
-      { path: 'settings/members', element: <MembersPage /> },
-      { path: 'settings/domains/:id', element: <VerifyDomainPage /> },
-      { path: 'notifications', element: <NotificationsPanel /> },
-      { path: 'incidents/:id', element: <IncidentConversation /> },
-      { path: 'incidents/:id/postmortem', element: <PostmortemPage /> },
-    ],
-  },
-  {
-    path: '/admin',
-    element: (
-      <RequirePlatformAdmin>
-        <AdminLayout />
-      </RequirePlatformAdmin>
-    ),
-    children: [
-      { index: true, element: <RegistrationsPage /> },
-      { path: 'workspaces', element: <WorkspacesPage /> },
-      { path: 'users', element: <UsersPage /> },
-      { path: 'providers', element: <ProvidersPage /> },
-      { path: 'settings', element: <PlatformSettingsPage /> },
-      { path: 'audit', element: <AuditPage /> },
-    ],
-  },
-  { path: '/incidents/:id', element: <LegacyIncidentRedirect /> },
-  { path: '/reliability/weekly', element: <LegacyPanelRedirect path="reliability/weekly" /> },
-  ...legacyPanels.map((path) => ({
-    path: `/${path}`,
-    element: <LegacyPanelRedirect path={path} />,
-  })),
-  { path: '/:slug', element: <WorkspaceSignInPage /> },
-]);
+export const router = createBrowserRouter(
+  [
+    { path: '/', element: <LandingPage /> },
+    { path: '/sign-in', element: <LandingPage /> },
+    { path: '/login', element: <LoginPage /> },
+    { path: '/auth/callback', element: <AuthCallback /> },
+    { path: '/auth/verify-email', element: <VerifyEmailPage /> },
+    {
+      path: '/w/select',
+      element: (
+        <RequireAuth>
+          <WorkspaceChooserPage />
+        </RequireAuth>
+      ),
+    },
+    {
+      path: '/get-started',
+      children: [
+        { index: true, element: <WorkspaceSetupPage /> },
+        { path: '*', element: <Navigate to="/get-started" replace /> },
+      ],
+    },
+    { path: '/welcome', element: <Navigate to="/w" replace /> },
+    { path: '/workspace-suspended', element: <WorkspaceAccessPage title="Workspace suspended" /> },
+    {
+      path: '/workspace-deleting',
+      element: (
+        <RequireAuth>
+          <WorkspaceDeletionPage />
+        </RequireAuth>
+      ),
+    },
+    { path: '/workspace-removed', element: <WorkspaceAccessPage title="Access removed" /> },
+    {
+      path: '/workspace-directory-unverified',
+      element: <WorkspaceAccessPage title="Email domain not verified" />,
+    },
+    {
+      path: '/workspace-directory-required',
+      element: <WorkspaceAccessPage title="Sign in with your workspace directory" />,
+    },
+    {
+      path: '/w',
+      element: (
+        <RequireWorkspace>
+          <AuthedLayout />
+        </RequireWorkspace>
+      ),
+      children: [
+        { index: true, element: <DashboardPanel /> },
+        { path: 'incidents', element: <IncidentsPanel /> },
+        { path: 'signals', element: <SignalsPanel /> },
+        { path: 'infrastructure', element: <InfrastructurePanel /> },
+        { path: 'deployments', element: <DeploymentsPanel /> },
+        { path: 'changes', element: <ChangesPanel /> },
+        { path: 'topology', element: <TopologyPanel /> },
+        { path: 'reliability', element: <ReliabilityPanel /> },
+        { path: 'reliability/weekly', element: <ReliabilityPanel mode="weekly" /> },
+        { path: 'error-budgets', element: <ErrorBudgetsPanel /> },
+        { path: 'connectors', element: <ConnectorsPanel /> },
+        { path: 'surfaces', element: <InboundPanel /> },
+        { path: 'usage', element: <UsagePanel /> },
+        { path: 'work-queue', element: <WorkQueuePanel /> },
+        { path: 'settings', element: <Navigate to="/w/settings/workspace" replace /> },
+        { path: 'settings/workspace', element: <WorkspaceSettingsPage /> },
+        { path: 'settings/authentication', element: <AuthenticationSettingsPage /> },
+        { path: 'settings/members', element: <MembersPage /> },
+        { path: 'settings/domains/:id', element: <VerifyDomainPage /> },
+        { path: 'notifications', element: <NotificationsPanel /> },
+        { path: 'incidents/:id', element: <IncidentConversation /> },
+        { path: 'incidents/:id/postmortem', element: <PostmortemPage /> },
+      ],
+    },
+    {
+      path: '/admin',
+      element: (
+        <RequirePlatformAdmin>
+          <AdminLayout />
+        </RequirePlatformAdmin>
+      ),
+      children: [
+        { index: true, element: <RegistrationsPage /> },
+        { path: 'workspaces', element: <WorkspacesPage /> },
+        { path: 'users', element: <UsersPage /> },
+        { path: 'providers', element: <ProvidersPage /> },
+        { path: 'settings', element: <PlatformSettingsPage /> },
+        { path: 'audit', element: <AuditPage /> },
+      ],
+    },
+    { path: '/incidents/:id', element: <LegacyIncidentRedirect /> },
+    { path: '/reliability/weekly', element: <LegacyPanelRedirect path="reliability/weekly" /> },
+    ...legacyPanels.map((path) => ({
+      path: `/${path}`,
+      element: <LegacyPanelRedirect path={path} />,
+    })),
+    { path: '/:slug', element: <WorkspaceSignInPage /> },
+  ],
+  // `/` in production; the Pages demo is served under a sub-path.
+  { basename: import.meta.env.BASE_URL },
+);

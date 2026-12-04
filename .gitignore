@@ -15,3 +15,5 @@ site/
 !.env.example
 .DS_Store
 *.log
+.claude/launch.json
+demo-site/

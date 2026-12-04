@@ -17,7 +17,7 @@ export function WorkspaceChooserPage() {
     try {
       await browserSessionRequest('workspace', { tenantId });
       // A full navigation drops tenant-scoped caches and open connections together.
-      window.location.assign('/w');
+      window.location.assign(`${import.meta.env.BASE_URL}w`);
     } catch (error) {
       setSelectionError(
         error instanceof Error ? error.message : 'The workspace could not be opened. Try again.',
