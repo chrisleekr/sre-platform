@@ -10,6 +10,6 @@
   "dependencies": {
     "@sre/db": "workspace:*",
     "@sre/platform-settings": "workspace:*",
-    "nodemailer": "10.6.2"
+    "nodemailer": "10.6.5"
   }
 }
