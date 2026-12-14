@@ -25,7 +25,7 @@
     "@sre/surfaces": "workspace:*",
     "@sre/topology": "workspace:*",
     "drizzle-orm": "^0.45.4",
-    "hono": "^4.13.23",
+    "hono": "^5.0.0",
     "ioredis": "^6.1.0",
     "jose": "^6.2.18",
     "smee-client": "^5.0.0",
