@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/chrisleekr/sre-platform/compare/sre-platform-v1.0.0...sre-platform-v1.1.0) (2026-12-22)
+
+
+### Features
+
+* default to Claude Opus 5.6 and update dependencies ([#70](https://github.com/chrisleekr/sre-platform/issues/70)) ([d877170](https://github.com/chrisleekr/sre-platform/commit/d87717023ac448696e587d671c9994d6a56b5db4))
+
 ## 1.0.0 (2026-12-04)
 
 
