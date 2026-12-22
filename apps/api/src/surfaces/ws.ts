@@ -1,6 +1,6 @@
 import { WS_CLOSE_POLICY } from '@sre/contracts';
 import { Hono } from 'hono';
-import { upgradeWebSocket } from 'hono/bun';
+import { upgradeWebSocket } from '@hono/bun';
 import type { WSEvents } from 'hono/ws';
 import { openIncidentSession, type IncidentSession, type SessionDeps } from './session';
 import { makeTokenBucket } from './rate-limit';

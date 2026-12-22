@@ -218,7 +218,7 @@ function llmDefault(env: NodeJS.ProcessEnv): LlmRuntimeConfig {
   return {
     runtime: 'claude-agent-sdk',
     provider,
-    model: env.ANTHROPIC_MODEL?.trim() || 'claude-opus-4-8',
+    model: env.ANTHROPIC_MODEL?.trim() || 'claude-opus-5-6',
     baseUrl: null,
     authMode: env.ANTHROPIC_API_KEY?.trim() ? 'api-key' : 'oauth',
     maxTurns: maxTurns(env.ANTHROPIC_MAX_TURNS),

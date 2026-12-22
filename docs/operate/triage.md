@@ -37,7 +37,7 @@ Platform settings, the saved value wins and the environment variable is ignored.
 | `LLM_PROVIDER` | Which runtime to start with: `claude` or `openai`. |
 | `ANTHROPIC_API_KEY` | Claude with an API key. |
 | `CLAUDE_CODE_OAUTH_TOKEN` | Claude with a subscription token. |
-| `ANTHROPIC_MODEL` | Claude model identifier. Defaults to `claude-opus-4-8`. |
+| `ANTHROPIC_MODEL` | Claude model identifier. Defaults to `claude-opus-5-6`, which needs 30-day data retention on the Anthropic account. |
 | `OPENAI_API_KEY` and `OPENAI_MODEL` | OpenAI. Both are required together. |
 | `ANTHROPIC_MAX_TURNS` / `OPENAI_MAX_TURNS` | Evidence-gathering rounds before the engine must conclude. Default 8. |
 | `TRIAGE_JOB_DEADLINE_MS` | Ceiling on one investigation attempt, in milliseconds, measured from when the worker claims the job. When it passes, the engine is cancelled, the attempt is recorded as failed and retried once; a second timeout dead-letters the job. Default 900000 (15 minutes). |
@@ -51,6 +51,14 @@ Platform settings, the saved value wins and the environment variable is ignored.
 
 The two budget caps drop the oldest material first, so a long-running incident keeps its most recent
 context.
+
+### Upgrading to the Claude Opus 5.6 default
+
+A Claude deployment with no saved runtime and no `ANTHROPIC_MODEL` moves from `claude-opus-4-8` to `claude-opus-5-6` when you upgrade. A saved runtime or an explicit `ANTHROPIC_MODEL` is unaffected.
+
+If your Anthropic organization uses zero data retention, choose a model that supports it, for example `ANTHROPIC_MODEL=claude-opus-5-5`, before you upgrade. Otherwise the Claude API rejects the requests and investigations fail. Correcting the model afterwards does not rerun the failed jobs. Use the [Work queue](../dashboard/work-queue.md) page to find the affected incidents, then select **Retry investigation** on each incident page.
+
+Longer progress notes that the model writes between tool calls may no longer appear in the incident timeline, because newer Claude models return them in a form the platform does not show. Tool steps and conclusions still appear.
 
 ## When a tool call fails
 
