@@ -10,9 +10,9 @@
     "start": "bun run src/index.ts"
   },
   "dependencies": {
-    "@anthropic-ai/claude-agent-sdk": "^0.3.332",
-    "@anthropic-ai/sdk": "^1.14.0",
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@anthropic-ai/claude-agent-sdk": "^0.3.354",
+    "@anthropic-ai/sdk": "^1.24.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@sre/agent-tools": "workspace:*",
     "@sre/alerts": "workspace:*",
     "@sre/connectors": "workspace:*",
@@ -26,8 +26,8 @@
     "@sre/topology": "workspace:*",
     "@toon-format/toon": "^4.4.0",
     "drizzle-orm": "^0.45.4",
-    "ioredis": "^6.1.0",
-    "openai": "^7.65.0",
+    "ioredis": "^6.2.0",
+    "openai": "^7.80.0",
     "zod": "~4.6.7"
   }
 }

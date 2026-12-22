@@ -70,7 +70,7 @@ export function loadLlmConfig(env: NodeJS.ProcessEnv = process.env): LlmConfig {
     anthropic: {
       apiKey: nonEmpty(env.ANTHROPIC_API_KEY),
       oauthToken: nonEmpty(env.CLAUDE_CODE_OAUTH_TOKEN),
-      model: nonEmpty(env.ANTHROPIC_MODEL) ?? 'claude-opus-4-8',
+      model: nonEmpty(env.ANTHROPIC_MODEL) ?? 'claude-opus-5-6',
       // Max tool-use turns before the loop forces a degraded conclusion.
       maxTurns: positiveInt(env.ANTHROPIC_MAX_TURNS, 8),
     },

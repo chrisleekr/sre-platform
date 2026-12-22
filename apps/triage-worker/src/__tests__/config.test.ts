@@ -11,7 +11,7 @@ describe('loadLlmConfig', () => {
     } as NodeJS.ProcessEnv);
     expect(c.provider).toBe('claude');
     expect(c.anthropic.apiKey).toBe('sk-a');
-    expect(c.anthropic.model).toBe('claude-opus-4-8');
+    expect(c.anthropic.model).toBe('claude-opus-5-6');
     expect(c.openai).toEqual({ apiKey: 'sk-o', model: 'gpt-x', maxTurns: 8 });
   });
 

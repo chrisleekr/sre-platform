@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { resolveTxt } from 'node:dns/promises';
-import { getConnInfo, websocket } from 'hono/bun';
+import { getConnInfo, websocket } from '@hono/bun';
 import { allowLocalAutoLogin } from './local-development-auth';
 import { Redis } from 'ioredis';
 import {

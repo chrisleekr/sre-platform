@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
 
 // Vitest runs on Node; the lifecycle helper itself is runtime-agnostic, so stub the Bun-only route
 // adapter while importing its module.
-vi.mock('hono/bun', () => ({ upgradeWebSocket: vi.fn(() => vi.fn()) }));
+vi.mock('@hono/bun', () => ({ upgradeWebSocket: vi.fn(() => vi.fn()) }));
 
 vi.mock('../session', async (importOriginal) => {
   const original = await importOriginal<typeof import('../session')>();

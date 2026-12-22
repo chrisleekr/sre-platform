@@ -225,7 +225,7 @@ export function LlmRuntimeEditor({
             value={value.model}
             disabled={disabled}
             onChange={(event) => onChange({ ...value, model: event.target.value })}
-            placeholder={value.runtime === 'openai-chat' ? 'gpt-5.4' : 'claude-opus-4-8'}
+            placeholder={value.runtime === 'openai-chat' ? 'gpt-5.4' : 'claude-opus-5-6'}
             className="sre-field min-h-11 font-normal"
           />
           <span className="text-xs font-normal text-ink-muted">
