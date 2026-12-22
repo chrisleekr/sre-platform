@@ -56,9 +56,9 @@ context.
 
 A Claude deployment with no saved runtime and no `ANTHROPIC_MODEL` moves from `claude-opus-4-8` to `claude-opus-5-6` when you upgrade. A saved runtime or an explicit `ANTHROPIC_MODEL` is unaffected.
 
-If your Anthropic organization uses zero data retention, choose a model that supports it, for example `ANTHROPIC_MODEL=claude-opus-5-5`, before you upgrade. Otherwise the Claude API rejects the requests and investigations fail. Correcting the model afterwards does not rerun the failed jobs; retry them from the [Work queue](../dashboard/work-queue.md) page.
+If your Anthropic organization uses zero data retention, choose a model that supports it, for example `ANTHROPIC_MODEL=claude-opus-5-5`, before you upgrade. Otherwise the Claude API rejects the requests and investigations fail. Correcting the model afterwards does not rerun the failed jobs. Use the [Work queue](../dashboard/work-queue.md) page to find the affected incidents, then select **Retry investigation** on each incident page.
 
-Longer progress notes that the model writes between tool calls may no longer appear in the incident timeline, because newer Claude models return them as hidden reasoning. Tool steps and conclusions still appear.
+Longer progress notes that the model writes between tool calls may no longer appear in the incident timeline, because newer Claude models return them in a form the platform does not show. Tool steps and conclusions still appear.
 
 ## When a tool call fails
 
