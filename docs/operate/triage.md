@@ -37,7 +37,7 @@ Platform settings, the saved value wins and the environment variable is ignored.
 | `LLM_PROVIDER` | Which runtime to start with: `claude` or `openai`. |
 | `ANTHROPIC_API_KEY` | Claude with an API key. |
 | `CLAUDE_CODE_OAUTH_TOKEN` | Claude with a subscription token. |
-| `ANTHROPIC_MODEL` | Claude model identifier. Defaults to `claude-opus-4-8`. |
+| `ANTHROPIC_MODEL` | Claude model identifier. Defaults to `claude-opus-5-6`, which needs 30-day data retention on the Anthropic account. |
 | `OPENAI_API_KEY` and `OPENAI_MODEL` | OpenAI. Both are required together. |
 | `ANTHROPIC_MAX_TURNS` / `OPENAI_MAX_TURNS` | Evidence-gathering rounds before the engine must conclude. Default 8. |
 | `TRIAGE_JOB_DEADLINE_MS` | Ceiling on one investigation attempt, in milliseconds, measured from when the worker claims the job. When it passes, the engine is cancelled, the attempt is recorded as failed and retried once; a second timeout dead-letters the job. Default 900000 (15 minutes). |

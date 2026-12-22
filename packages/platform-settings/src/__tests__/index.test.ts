@@ -100,6 +100,19 @@ describe('platform setting registry', () => {
     }
   });
 
+  test('defaults to Claude Opus 5.6 on the Agent SDK when the environment selects nothing', async () => {
+    await clearState();
+    const settings = new PlatformSettings(admin.db, redis, { env: {} as NodeJS.ProcessEnv });
+    try {
+      expect(await settings.llmRuntime()).toMatchObject({
+        source: 'environment',
+        config: { runtime: 'claude-agent-sdk', provider: 'anthropic', model: 'claude-opus-5-6' },
+      });
+    } finally {
+      await settings.close();
+    }
+  });
+
   test('resolves an environment LLM fallback, validates a stored replacement, and keeps it out of the numeric registry', async () => {
     await clearState();
     const settings = new PlatformSettings(admin.db, redis, {

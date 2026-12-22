@@ -35,7 +35,7 @@ function parsePost(data: unknown): { content: string; clientMessageId?: string }
 }
 
 /**
- * Handle one inbound client frame. Transport-agnostic on purpose: ws.ts pulls in `hono/bun`, which needs
+ * Handle one inbound client frame. Transport-agnostic on purpose: ws.ts pulls in `@hono/bun`, which needs
  * the Bun global, so the logic lives here where it is directly testable. Rate-limited and policy-refused
  * posts answer with a discriminated error frame instead of a silent drop or an unhandled
  * rejection, and the socket stays open in every case.

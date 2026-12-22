@@ -13,6 +13,6 @@
     "@sre/db": "workspace:*",
     "@sre/hub": "workspace:*",
     "@sre/surfaces": "workspace:*",
-    "ioredis": "^6.1.0"
+    "ioredis": "^6.2.0"
   }
 }
