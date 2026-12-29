@@ -150,6 +150,29 @@ describe('what a cut result keeps', () => {
     for (const title of ['A', 'C']) expect(content).toContain(`${title} ${'x'.repeat(2_000)}`);
   });
 
+  test('a cut through an emoji never fails the result', () => {
+    // Many lengths, because a single one can miss the middle of a pair by luck.
+    for (let extra = 0; extra < 40; extra++) {
+      const text = `${'🚀'.repeat(4_000)}${'x'.repeat(extra)}`;
+      for (const { content, receipt } of [
+        render('kubernetes_abc_get_pod_logs', { log: text }),
+        render('search_runbooks', [
+          { title: 'A', content: `${'x'.repeat(extra)}${text}` },
+          { title: 'B', content: text },
+        ]),
+      ]) {
+        expect(receipt.outcome).toBe('partial');
+        expect(content.length).toBeLessThanOrEqual(6_000);
+        expect(content).toContain('🚀');
+      }
+    }
+  });
+
+  test('text that arrives with half an emoji is still shown', () => {
+    const { content } = render('github_abc_get_job_logs', { body: '\uDE80 deployed 🚀' });
+    expect(content).toContain('\uFFFD deployed 🚀');
+  });
+
   test('other results, and hits too many to share the space, keep the start', () => {
     const rows = Array.from({ length: 2_000 }, (_, i) => ({ title: `row-${i}`, content: 'c' }));
     for (const tool of ['list_resources', 'search_runbooks'])

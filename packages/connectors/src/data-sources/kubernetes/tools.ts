@@ -42,11 +42,12 @@ async function readMetrics(
 }
 
 // The kubelet answers 400 for every failed log read, so only the wording tells a container that has
-// no log from a mistake in the call.
+// no log from a mistake in the call. Each pattern covers the whole message, so no other provider text
+// is passed on with it.
 const NO_LOG =
-  /^(?:previous terminated )?container "[^"]+" in pod "[^"]+" (?:is waiting to start|is terminated|is not available|not found)/;
+  /^(?:previous terminated )?container "[\w.-]+" in pod "[\w.-]+" (?:is waiting to start(?:: ?[\w' ]{0,100}| - no logs yet)|is terminated|is not available|not found)$/;
 const WRONG_CONTAINER =
-  /^(?:a container name must be specified for pod |container \S+ is not valid for pod )/;
+  /^(?:a container name must be specified for pod [\w.-]+(?:, choose one of: \[[\w. -]+\])?|container [\w.-]+ is not valid for pod [\w.-]+)$/;
 
 /** Read a pod log, degrading a container that has none to a soft `unavailable` with the reason. */
 async function readLog(

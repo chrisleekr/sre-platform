@@ -233,6 +233,9 @@ describe('makeKubernetesConnector tools()', () => {
 
   test.each([
     'container "app" in pod "checkout-abc" is waiting to start: trying and failing to pull image',
+    'container "app" in pod "checkout-abc" is waiting to start: image can\'t be pulled',
+    'container "app" in pod "checkout-abc" is waiting to start: CreateContainerConfigError',
+    'container "app" in pod "checkout-abc" is waiting to start - no logs yet',
     'container "app" in pod "checkout-abc" is terminated',
     'container "app" in pod "checkout-abc" is not available',
     'previous terminated container "app" in pod "checkout-abc" not found',
@@ -251,14 +254,17 @@ describe('makeKubernetesConnector tools()', () => {
     });
   });
 
-  test.each([status('unrecognised provider text'), 'not json', ''])(
-    'get_pod_logs keeps an unknown refusal out of the investigation: %j',
-    async (body) => {
-      const failure = await Promise.resolve(refusedLog(body)).catch((error: unknown) => error);
-      expect(failure).toMatchObject({ message: 'k8s api 400', status: 400 });
-      expect(failure).not.toHaveProperty('rejection');
-    },
-  );
+  test.each([
+    status('unrecognised provider text'),
+    status('container "app" in pod "checkout-abc" is waiting to start: Waiting\ntoken=example'),
+    status('container web is not valid for pod checkout-abc: token=example'),
+    'not json',
+    '',
+  ])('get_pod_logs keeps an unknown refusal out of the investigation: %j', async (body) => {
+    const failure = await Promise.resolve(refusedLog(body)).catch((error: unknown) => error);
+    expect(failure).toMatchObject({ message: 'k8s api 400', status: 400 });
+    expect(failure).not.toHaveProperty('rejection');
+  });
 
   test('list_events defaults to Warning and maps events', async () => {
     const { impl, calls } = toolFetch(() => ({ json: eventsResp }));

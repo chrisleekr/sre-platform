@@ -34,9 +34,31 @@ import { decode, encode } from '@toon-format/toon';
 // module had kept off because a literal dotted key and a folded path encode to the same line.
 const MODEL_TOON_OPTIONS = { indentSize: 2 } as const;
 
+/**
+ * Replace each half of a split character with U+FFFD. Shortening text can cut an emoji in two, and
+ * the encoder throws on the half left behind, before its own replacer runs.
+ */
+function repairSplitCharacters(value: unknown): unknown {
+  if (typeof value === 'string') return value.replace(/\p{Surrogate}/gu, '\uFFFD');
+  if (Array.isArray(value)) return value.map(repairSplitCharacters);
+  // The encoder has its own handling for dates, maps and other class instances.
+  if (
+    value === null ||
+    typeof value !== 'object' ||
+    Object.getPrototypeOf(value) !== Object.prototype
+  )
+    return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [
+      repairSplitCharacters(key),
+      repairSplitCharacters(item),
+    ]),
+  );
+}
+
 /** Encode a value as the TOON the model reads. */
 export function encodeForModel(value: unknown): string {
-  return encode(value, MODEL_TOON_OPTIONS);
+  return encode(repairSplitCharacters(value), MODEL_TOON_OPTIONS);
 }
 
 /** Decode TOON produced by `encodeForModel` back to its JSON data model. */
