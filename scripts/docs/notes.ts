@@ -98,6 +98,10 @@ export const DASHBOARD_PANEL_NOTES: Record<string, { page: string; answers: stri
     page: 'error-budgets.md',
     answers: 'How much unreliability does each service have left, and how fast is it spending it?',
   },
+  '/w/standing-questions': {
+    page: 'standing-questions.md',
+    answers: 'Which questions do recurring alerts keep leaving for a person?',
+  },
   '/w/connectors': { page: 'connectors.md', answers: 'Which of my systems can it read?' },
   '/w/surfaces': {
     page: 'inbound.md',

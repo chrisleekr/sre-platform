@@ -60,14 +60,15 @@ describe('hypothesis guard', () => {
     'a hypothesis is kept out of a %s fact',
     async (basis) => {
       const topic = `etcd disk ${basis}`;
-      const saved = await learn(tenantA, { topic, statement: 'etcd is on nvme0n1', basis });
+      // No digit, so the two bases stay separate records.
+      const saved = await learn(tenantA, { topic, statement: 'etcd is on sdb', basis });
       const guess = await learn(tenantA, {
         topic,
         statement: 'etcd is likely on sda',
         basis: 'hypothesis',
       });
       expect(guess).toEqual({ id: saved.id, action: 'kept' });
-      expect(await contentOf(tenantA, topic)).toBe(`etcd is on nvme0n1\nBasis: ${basis}`);
+      expect(await contentOf(tenantA, topic)).toBe(`etcd is on sdb\nBasis: ${basis}`);
     },
   );
 
@@ -96,6 +97,44 @@ describe('hypothesis guard', () => {
     expect(
       (await learn(tenantA, { topic, statement: 'maybe sdb', basis: 'hypothesis' })).action,
     ).toBe('updated');
+  });
+});
+
+describe('restated facts', () => {
+  // The constant embedder makes every fact equally near, so this needs a tenant of its own.
+  let tenantR: string;
+  beforeAll(async () => {
+    tenantR = randomUUID();
+    await admin.db.insert(tenants).values({ id: tenantR, name: 'facts R' });
+  });
+  afterAll(async () => {
+    await admin.db.delete(tenants).where(sql`id = ${tenantR}`);
+  });
+
+  it('merges a reworded fact under a new topic, never across nodes', async () => {
+    const statement = 'the node has 4 CPU cores';
+    const saved = await learn(tenantR, { topic: 'worker-01 CPU', statement, basis: 'observed' });
+    const reworded = await learn(tenantR, {
+      topic: 'cores of worker-01',
+      statement: 'it has 4 cores',
+      basis: 'observed',
+    });
+    expect(reworded).toEqual({ id: saved.id, action: 'updated' });
+    expect(await contentOf(tenantR, 'worker-01 CPU')).toBe('it has 4 cores\nBasis: observed');
+    const other = await learn(tenantR, { topic: 'worker-02 CPU', statement, basis: 'observed' });
+    expect(other.action).toBe('created');
+  });
+
+  it('keeps the stored detail when a restatement says less', async () => {
+    const statement = '4 cores and 8.2 GB memory';
+    const saved = await learn(tenantR, { topic: 'worker-03 size', statement, basis: 'observed' });
+    const thinner = await learn(tenantR, {
+      topic: 'cpu of worker-03',
+      statement: '4 cores',
+      basis: 'observed',
+    });
+    expect(thinner).toEqual({ id: saved.id, action: 'updated' });
+    expect(await contentOf(tenantR, 'worker-03 size')).toBe(`${statement}\nBasis: observed`);
   });
 });
 

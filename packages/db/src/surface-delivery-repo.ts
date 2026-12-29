@@ -1,4 +1,4 @@
-import { and, eq, inArray, lte, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, lte, ne, sql } from 'drizzle-orm';
 import type { Db } from './client';
 import { withTenant, type Tx } from './rls';
 import {
@@ -414,6 +414,43 @@ export async function hasAmbiguousLifecyclePostCreation(
       .limit(1);
     return rows.length === 1;
   });
+}
+
+/**
+ * Lists one thread's lifecycle and finding outbox rows for one incident, newest first.
+ *
+ * Reading through the outbox keeps a status-only thread to the lifecycle rows it was sent.
+ *
+ * @param db - Database connection used for the operation.
+ * @param tenantId - Tenant whose records are read or changed.
+ * @param bindingId - Surface binding that owns the thread.
+ * @param incidentId - Incident whose messages are read.
+ */
+export async function listBindingStatusMessages(
+  db: Db,
+  tenantId: string,
+  bindingId: string,
+  incidentId: string,
+): Promise<
+  Array<{ message: typeof incidentMessages.$inferSelect; remoteMessageId: string | null }>
+> {
+  return withTenant(db, tenantId, (tx) =>
+    tx
+      .select({ message: incidentMessages, remoteMessageId: surfaceDeliveries.remoteMessageId })
+      .from(surfaceDeliveries)
+      .innerJoin(incidentMessages, eq(incidentMessages.id, surfaceDeliveries.messageId))
+      .where(
+        and(
+          eq(surfaceDeliveries.bindingId, bindingId),
+          eq(surfaceDeliveries.incidentId, incidentId),
+          inArray(incidentMessages.kind, ['lifecycle', 'finding']),
+          // A skipped row was never shown in this thread, so it must not become its status line.
+          ne(surfaceDeliveries.state, 'skipped'),
+        ),
+      )
+      .orderBy(desc(incidentMessages.createdAt), desc(incidentMessages.id))
+      .limit(50),
+  );
 }
 
 export * from './surface-delivery-repo/system';

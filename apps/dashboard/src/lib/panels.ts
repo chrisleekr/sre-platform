@@ -4,6 +4,7 @@ export const PANELS: PanelDef[] = [
   { path: '/w', label: 'Dashboard', group: 'Respond' },
   { path: '/w/incidents', label: 'Incidents', group: 'Respond' },
   { path: '/w/signals', label: 'Signals', group: 'Respond' },
+  { path: '/w/standing-questions', label: 'Standing questions', group: 'Respond' },
   { path: '/w/infrastructure', label: 'Infrastructure', group: 'Observe' },
   { path: '/w/deployments', label: 'Deployments', group: 'Observe' },
   { path: '/w/changes', label: 'Changes', group: 'Observe' },

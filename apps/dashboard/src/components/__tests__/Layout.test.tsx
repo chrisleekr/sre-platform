@@ -218,7 +218,7 @@ describe('Layout', () => {
 
     const nav = screen.getByRole('navigation', { name: 'Primary navigation' });
     const expected = {
-      Respond: ['Dashboard', 'Incidents', 'Signals'],
+      Respond: ['Dashboard', 'Incidents', 'Signals', 'Standing questions'],
       Observe: [
         'Infrastructure',
         'Deployments',

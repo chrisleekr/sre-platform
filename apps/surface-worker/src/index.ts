@@ -15,6 +15,7 @@ import {
   incidentTenant,
   getBindingById,
   getSurfaceStatusPostByBinding,
+  listBindingStatusMessages,
   advanceSurfaceStatusPostByBinding,
   getWorkingPost,
   setWorkingPost,
@@ -30,7 +31,7 @@ import {
   listQueuedSurfaceMessagesSystem,
   markStaleSurfaceDeliveriesUncertainSystem,
 } from '@sre/db';
-import { SURFACE_STREAM } from '@sre/hub';
+import { SURFACE_STREAM, toHubMessage } from '@sre/hub';
 import { SurfaceRegistry, makeSlackPoster, type Surface } from '@sre/surfaces';
 import { fanoutHubMessage, type DeliveryTarget, type FanoutDeps } from './fanout';
 import { resolveAuthorLabel } from './author-label';
@@ -90,6 +91,10 @@ const deps: FanoutDeps = {
   },
   getStatusPost: (tenantId, surface, bindingId) =>
     getSurfaceStatusPostByBinding(appDb.db, tenantId, surface, bindingId),
+  listStatusMessages: async (tenantId, bindingId, incidentId) =>
+    (await listBindingStatusMessages(appDb.db, tenantId, bindingId, incidentId)).map(
+      ({ message, remoteMessageId }) => ({ ...toHubMessage(message), remoteMessageId }),
+    ),
   hasAmbiguousStatusPostCreation: (tenantId, surface, bindingId, currentMessageId) =>
     hasAmbiguousLifecyclePostCreation(appDb.db, tenantId, surface, bindingId, currentMessageId),
   advanceStatusPost: (

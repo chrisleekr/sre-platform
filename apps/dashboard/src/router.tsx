@@ -17,6 +17,7 @@ import { LoginPage } from './components/LoginPage';
 import { ReliabilityPanel } from './components/ReliabilityPanel';
 import { ErrorBudgetsPanel } from './components/ErrorBudgetsPanel';
 import { SignalsPanel } from './components/SignalsPanel';
+import { StandingQuestionsPanel } from './components/StandingQuestionsPanel';
 import { AuthCallback } from './components/AuthCallback';
 import { MembersPage } from './components/MembersPanel';
 import { LandingPage } from './onboarding/LandingPage';
@@ -134,6 +135,7 @@ export const router = createBrowserRouter(
         { index: true, element: <DashboardPanel /> },
         { path: 'incidents', element: <IncidentsPanel /> },
         { path: 'signals', element: <SignalsPanel /> },
+        { path: 'standing-questions', element: <StandingQuestionsPanel /> },
         { path: 'infrastructure', element: <InfrastructurePanel /> },
         { path: 'deployments', element: <DeploymentsPanel /> },
         { path: 'changes', element: <ChangesPanel /> },

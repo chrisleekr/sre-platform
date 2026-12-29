@@ -4,6 +4,7 @@ import {
   approvals,
   incidentMessages,
   surfaceDeliveries,
+  type IncidentFindingPayload,
   type RecoveryMessagePayload,
 } from '../schema';
 
@@ -20,6 +21,8 @@ export interface QueuedSurfaceMessage {
     content: string;
     summary: string | null;
     recovery: RecoveryMessagePayload | null;
+    finding: IncidentFindingPayload | null;
+    originMessageId: string | null;
     originSurface: string | null;
     authorUserId: string | null;
     approvalId: string | null;
@@ -83,6 +86,8 @@ export async function listQueuedSurfaceMessagesSystem(
       content: message.content,
       summary: message.summary,
       recovery: message.recovery,
+      finding: message.finding,
+      originMessageId: message.originMessageId,
       originSurface: message.originSurface,
       authorUserId: message.authorUserId,
       approvalId: message.approvalId,

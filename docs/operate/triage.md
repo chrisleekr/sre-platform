@@ -160,7 +160,7 @@ and the fix stays correct whichever open question resolves; otherwise it is the 
 step. Without a reviewer step, the next step asks the responder to review the preserved evidence
 before relying on the conclusion.
 
-Any inconclusive finding posts to Slack with its likely cause, impact, next step, and up to three open questions in labelled sections. See [Slack](slack.md#what-reaches-slack-and-what-does-not).
+An inconclusive finding appears in the incident's Slack status post, unless a trusted assessment is already shown in the thread, with its likely cause, impact, next step, and up to three open questions in labelled sections. See [Slack](slack.md#one-status-post-per-incident).
 
 Reviewer text longer than its limit is cut at the last complete sentence for short fields, such as
 the summary, an open check, or the next step, when that keeps most of the text. Otherwise, and for

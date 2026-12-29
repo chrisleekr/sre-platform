@@ -12,6 +12,7 @@ import {
   getBindingByIncident,
   getIncident,
   getSurfaceStatusPostByBinding,
+  listBindingStatusMessages,
   getWorkingPost,
   hasAmbiguousLifecyclePostCreation,
   jobs,
@@ -24,7 +25,7 @@ import {
 } from '@sre/db';
 import { makeDbAuditSink, type ToolContext } from '@sre/agent-tools';
 import { slackInboundConnector, type IDataSourceConnector } from '@sre/connectors';
-import { type HubMessage } from '@sre/hub';
+import { toHubMessage, type HubMessage } from '@sre/hub';
 import { SurfaceRegistry, type SurfacePoster, type SurfaceTarget } from '@sre/surfaces';
 import { handleSlackEvent } from '../../../api/src/surfaces/slack-inbound';
 import { fanoutHubMessage, type FanoutDeps } from '../../../surface-worker/src/fanout';
@@ -374,6 +375,10 @@ test('Slack edits remain advisory while human actions preserve one audited lifec
     },
     getStatusPost: (t, surface, bindingId) =>
       getSurfaceStatusPostByBinding(__fixture.app.db, t, surface, bindingId),
+    listStatusMessages: async (t, bindingId, id) =>
+      (await listBindingStatusMessages(__fixture.app.db, t, bindingId, id)).map(
+        ({ message, remoteMessageId }) => ({ ...toHubMessage(message), remoteMessageId }),
+      ),
     hasAmbiguousStatusPostCreation: (t, surface, bindingId, messageId) =>
       hasAmbiguousLifecyclePostCreation(__fixture.app.db, t, surface, bindingId, messageId),
     advanceStatusPost: (t, surface, bindingId, id, assignmentVersion, messageId, version) =>
@@ -403,7 +408,7 @@ test('Slack edits remain advisory while human actions preserve one audited lifec
   expect(posts).toEqual([
     expect.objectContaining({
       threadId: __fixture.rootTs,
-      message: expect.objectContaining({ lifecycleTo: 'open', lifecycleVersion: 0 }),
+      message: expect.objectContaining({ lifecycleTo: 'open', lifecycleVersion: 4 }),
     }),
   ]);
   expect(updates).toHaveLength(4);
@@ -426,6 +431,8 @@ test('Slack edits remain advisory while human actions preserve one audited lifec
   ).toEqual({
     messageId: 'platform-status-1',
     version: 4,
+    incidentId,
+    assignmentVersion: 0,
   });
 
   const sourceHash = createHash('sha256')

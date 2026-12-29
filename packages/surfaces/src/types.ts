@@ -51,8 +51,11 @@ export interface SurfaceTarget {
  * Today the sole opt-out is the cross-thread breadcrumb (apps/triage-worker/src/index.ts), whose
  * `<url|text>` IS Slack's link syntax and whose URL comes from Slack's own chat.getPermalink over
  * Slack-generated ids, never human input.
+ *
+ * `assessment` is the finding a lifecycle status post carries, so one edited message holds both. Like
+ * `preformatted` it exists only on the way out and is never stored.
  */
-export type OutboundMessage = HubMessage & { preformatted?: boolean };
+export type OutboundMessage = HubMessage & { preformatted?: boolean; assessment?: HubMessage };
 
 /** Outbound poster: mirror one hub message to a surface. */
 export interface SurfacePoster {

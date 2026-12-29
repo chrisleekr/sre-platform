@@ -1,4 +1,5 @@
 import type { SurfaceDeliveryOperation, SurfaceDeliveryState } from '@sre/db';
+import type { HubMessage } from '@sre/hub';
 import type { Surface, SurfaceRegistry } from '@sre/surfaces';
 
 /** A non-blocking redis mutex (token-checked release), injected so fanout is unit-testable with a fake. */
@@ -19,6 +20,9 @@ export interface DeliveryTarget {
   bindingId: string;
   bindingAssignmentVersion: number;
 }
+
+/** A hub message as one thread received it: the remote post id is null until a delivery completes. */
+export type DeliveredMessage = HubMessage & { remoteMessageId: string | null };
 
 export interface FanoutDeps {
   registry: SurfaceRegistry;
@@ -88,7 +92,18 @@ export interface FanoutDeps {
     tenantId: string,
     surface: Surface,
     bindingId: string,
-  ) => Promise<{ messageId: string | null; version: number } | null>;
+  ) => Promise<{
+    messageId: string | null;
+    version: number;
+    incidentId: string;
+    assignmentVersion: number;
+  } | null>;
+  /** Lifecycle and finding messages sent to one thread for one incident, newest first. */
+  listStatusMessages: (
+    tenantId: string,
+    bindingId: string,
+    incidentId: string,
+  ) => Promise<DeliveredMessage[]>;
   /** Older ambiguous first-post attempts make another create unsafe. */
   hasAmbiguousStatusPostCreation: (
     tenantId: string,

@@ -40,6 +40,7 @@ import { queueHealthRoutes } from './queue-health';
 import { sloRoutes } from './slos';
 import { incidentTagRoutes } from './incident-tags';
 import { knowledgeFactRoutes } from './knowledge-facts';
+import { standingQuestionRoutes } from './standing-questions';
 import { authDiscoveryRoutes } from './onboarding/auth-discover';
 import type { FoundingQueuePort, PublicRateLimiter } from './onboarding/contracts';
 import { foundingRoutes } from './onboarding/foundings';
@@ -351,7 +352,6 @@ export function makeApp(deps: AppDeps): Hono<{ Variables: AuthVariables }> {
       appUrl: deps.notificationAppUrl ?? 'http://localhost:45173',
     }),
   );
-
   if (deps.adminDb)
     app.route(
       '/webhooks/github',
@@ -363,7 +363,6 @@ export function makeApp(deps: AppDeps): Hono<{ Variables: AuthVariables }> {
       }),
     );
   registerProviderLifecycleRoutes(app, deps);
-
   if (deps.adminDb)
     app.route(
       '/webhooks/gitlab',
@@ -479,6 +478,7 @@ export function makeApp(deps: AppDeps): Hono<{ Variables: AuthVariables }> {
   app.route('/slos', sloRoutes({ auth: deps.auth, db: deps.appDb }));
   app.route('/queue', queueHealthRoutes({ auth: deps.auth, db: deps.appDb }));
   app.route('/knowledge', knowledgeFactRoutes({ auth: deps.auth, db: deps.appDb }));
+  app.route('/standing-questions', standingQuestionRoutes({ auth: deps.auth, db: deps.appDb }));
   app.route(
     '/platform-settings',
     platformSettingsRoutes({
