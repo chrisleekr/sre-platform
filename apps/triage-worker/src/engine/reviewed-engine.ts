@@ -38,6 +38,8 @@ export function followUpInput(
     reviewed.review?.status !== 'rejected' ||
     // Proof outside every connected system is not something a second pass can read.
     reviewed.review.rejection === 'missing_capability' ||
+    // The pass only runs checks that are missing, which does not settle records that conflict.
+    reviewed.review.rejection === 'contradictory_evidence' ||
     reviewed.outcome !== 'inconclusive' ||
     !reviewed.reviewGaps?.length
   )

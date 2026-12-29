@@ -118,6 +118,7 @@ test('a rejected conclusion gets one focused pass over the open checks, then a s
 test.each([
   ['a supported conclusion', { supported: true, summary: 'Supported.', evidenceIds: [firstId] }],
   ['proof no connected system holds', { ...rejection, rejection: 'missing_capability' }],
+  ['records that contradict each other', { ...rejection, rejection: 'contradictory_evidence' }],
   ['a rejection that names no check', { ...rejection, gaps: [] }],
 ])('%s gets no follow-up pass', async (_name, review) => {
   const investigate = vi.fn(async () => draft);
