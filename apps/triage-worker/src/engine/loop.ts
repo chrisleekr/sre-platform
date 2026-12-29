@@ -120,6 +120,7 @@ export interface RunLoopArgs {
   onExecutionMetadata?: TriageRuntime['onExecutionMetadata'];
   onEvidenceReceipt?: TriageRuntime['onEvidenceReceipt'];
   signal?: AbortSignal;
+  shortCheck?: TriageRuntime['shortCheck'];
 }
 
 const DEGRADED_SUMMARY = 'Investigation did not converge on a root cause.';
@@ -354,7 +355,8 @@ export async function runLoop(args: RunLoopArgs): Promise<TriageResult> {
         const closure = evidenceClosureDecision(findings.unknowns, {
           challengeUsed,
           // A closure needs one evidence turn followed by the reserved terminal turn.
-          canContinue: turn <= maxTurns - 3 && findings.sameAsEarlierEpisode !== false,
+          canContinue:
+            turn <= maxTurns - 3 && !(args.shortCheck && findings.sameAsEarlierEpisode === false),
         });
         if (closure.challenge) {
           challengeUsed = true;

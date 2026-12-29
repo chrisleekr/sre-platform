@@ -267,7 +267,7 @@ export function terminalController(
         const findings = parseReportFindings(input);
         const closure = evidenceClosureDecision(findings.unknowns, {
           challengeUsed,
-          canContinue: findings.sameAsEarlierEpisode !== false,
+          canContinue: true,
         });
         if (closure.challenge) {
           challengeUsed = true;

@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { headlineHypothesis } from '@sre/contracts';
 import * as z from 'zod';
 import type { TriageResult } from '../engine/types';
 
@@ -81,9 +82,8 @@ export function scoreReplay(
   result: Pick<TriageResult, 'outcome' | 'summary' | 'rankedHypotheses' | 'review'>,
   expected: ReplayCase['expected'],
 ): { outcomeMatch: boolean; causeMatch: boolean; reviewStatus: string | null } {
-  const hypotheses = result.rankedHypotheses ?? [];
-  const leading = hypotheses.find((item) => item.state === 'leading') ?? hypotheses[0];
-  const text = `${leading?.hypothesis ?? ''}\n${result.summary}`.toLowerCase();
+  const text =
+    `${headlineHypothesis(result.rankedHypotheses) ?? ''}\n${result.summary}`.toLowerCase();
   return {
     outcomeMatch: result.outcome === expected.outcome,
     causeMatch: expected.causeKeywords.every((keyword) => text.includes(keyword.toLowerCase())),

@@ -305,6 +305,7 @@ export function makeClaudeEngine(
         onEvidenceReceipt: runtime.onEvidenceReceipt,
         readEvidence: runtime.readEvidence,
         signal: runtime.signal,
+        shortCheck: runtime.shortCheck,
         // The initial turn must classify its outcome through the structured findings terminal.
         terminals: [REPORT_FINDINGS_NAME],
       });

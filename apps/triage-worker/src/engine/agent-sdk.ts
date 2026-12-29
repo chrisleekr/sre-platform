@@ -117,7 +117,7 @@ async function investigate(
         const findings = parseReportFindings(input);
         const closure = evidenceClosureDecision(findings.unknowns, {
           challengeUsed,
-          canContinue: findings.sameAsEarlierEpisode !== false,
+          canContinue: !(runtime.shortCheck && findings.sameAsEarlierEpisode === false),
         });
         if (closure.challenge) {
           challengeUsed = true;

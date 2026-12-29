@@ -270,59 +270,66 @@ describe('terminal binding + disposition', () => {
     });
   });
 
-  it('accepts a short check that reports a different episode without a challenge', async () => {
-    let turn = 0;
-    const provider: LoopProvider = {
-      toolSpecs: () => [],
-      userMsg: (text) => text,
-      call: async () => {
-        turn += 1;
-        return {
-          text: '',
-          toolCalls: [
-            {
-              id: 'draft',
-              name: REPORT_FINDINGS_NAME,
-              input: {
-                outcome: 'inconclusive',
-                summary: 'A different node is affected.',
-                confidence: 40,
-                sameAsEarlierEpisode: false,
-                unknowns: [
-                  {
-                    question: 'Which configuration is active?',
-                    category: 'observable',
-                    evidenceKind: 'runtime_configuration',
-                    attemptedEvidenceIds: [],
-                  },
-                ],
+  it.each([
+    // A short check's draft is discarded for a full investigation, so closing its questions is wasted.
+    ['a short check', true as const, 1],
+    ['a full investigation', undefined, 2],
+  ])(
+    'a different-episode answer in %s ends after the right turn',
+    async (_name, shortCheck, turns) => {
+      let turn = 0;
+      const provider: LoopProvider = {
+        toolSpecs: () => [],
+        userMsg: (text) => text,
+        call: async () => {
+          turn += 1;
+          return {
+            text: '',
+            toolCalls: [
+              {
+                id: 'draft',
+                name: REPORT_FINDINGS_NAME,
+                input: {
+                  outcome: 'inconclusive',
+                  summary: 'A different node is affected.',
+                  confidence: 40,
+                  sameAsEarlierEpisode: false,
+                  unknowns: [
+                    {
+                      question: 'Which configuration is active?',
+                      category: 'observable',
+                      evidenceKind: 'runtime_configuration',
+                      attemptedEvidenceIds: [],
+                    },
+                  ],
+                },
               },
-            },
-          ],
-          stopReason: 'tool_use',
-          assistantMsg: {},
-        };
-      },
-      toolResultMsgs: (results) => results,
-    };
+            ],
+            stopReason: 'tool_use',
+            assistantMsg: {},
+          };
+        },
+        toolResultMsgs: (results) => results,
+      };
 
-    const result = await runLoop({
-      ...base,
-      provider,
-      ctx: __fixture.ctx(),
-      path: 'investigate',
-      tools: [__fixture.uniformArrayTool()],
-      maxTurns: 4,
-      terminals: [REPORT_FINDINGS_NAME],
-    });
+      const result = await runLoop({
+        ...base,
+        provider,
+        ctx: __fixture.ctx(),
+        path: 'investigate',
+        tools: [__fixture.uniformArrayTool()],
+        maxTurns: 4,
+        shortCheck,
+        terminals: [REPORT_FINDINGS_NAME],
+      });
 
-    // The draft is discarded for a full investigation, so closing its questions would be wasted.
-    expect(turn).toBe(1);
-    expect(result).toMatchObject({
-      summary: 'A different node is affected.',
-      sameAsEarlierEpisode: false,
-    });
-  });
+      expect(turn).toBe(turns);
+      expect(result).toMatchObject({
+        summary: 'A different node is affected.',
+        sameAsEarlierEpisode: false,
+      });
+    },
+  );
 
   it('returns a result for every sibling tool call when challenging a draft', async () => {
     const evidenceId = '11111111-1111-4111-8111-111111111111';

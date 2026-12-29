@@ -45,6 +45,11 @@ test('only the leading hypothesis counts', () => {
   expect(scoreReplay({ ...result('Outage'), rankedHypotheses: ranked }, expected).causeMatch).toBe(
     false,
   );
+  // With nothing leading, a cause the investigation ruled out still earns no credit.
+  expect(
+    scoreReplay({ ...result('Unknown'), rankedHypotheses: ranked.slice(0, 1) }, expected)
+      .causeMatch,
+  ).toBe(false);
 });
 
 let directory: string;

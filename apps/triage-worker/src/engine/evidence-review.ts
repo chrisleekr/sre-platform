@@ -72,17 +72,19 @@ function demoteHypotheses(
   );
 }
 
-/** The words of a question's first sentence, without articles. */
+/** The words of a question's first sentence, without articles. A joined name such as `checkout-2` stays whole. */
 function questionWords(text: string): Set<string> {
   const end = text.indexOf('?');
-  const words = (end < 0 ? text : text.slice(0, end)).toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  const words =
+    (end < 0 ? text : text.slice(0, end)).toLowerCase().match(/[a-z0-9]+(?:[-_.:/]+[a-z0-9]+)*/g) ??
+    [];
   return new Set(words.filter((word) => word !== 'the' && word !== 'a' && word !== 'an'));
 }
 
-/** The words that hold a digit: a pod, a node, a time. */
+/** The words that are more than letters: a pod, a node, a time. */
 function identifiers(words: ReadonlySet<string>): string {
   return [...words]
-    .filter((word) => /\d/.test(word))
+    .filter((word) => /[^a-z]/.test(word))
     .sort()
     .join(' ');
 }

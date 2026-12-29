@@ -130,9 +130,9 @@ export async function latestMonitorRunSummaryTx(
  * Finds the reviewed full investigation a new episode is checked against before another one runs.
  *
  * @remarks Prefers the newest supported result of the same monitors within 7 days, so each pattern
- * still gets a full investigation at least weekly. Otherwise takes a supported result finished in
- * the last 10 minutes, which is usually another symptom of the same fault. A result that was itself
- * a short check is never returned, so one wrong match cannot carry forward.
+ * still gets a full investigation at least weekly. Otherwise takes one finished in the last 10
+ * minutes, which is usually another symptom of the same fault. A short check is never returned, nor
+ * is a reassessment, which can build on one, so one wrong match cannot carry forward.
  *
  * @param tx - Existing transaction that carries tenant scope.
  * @param incidentId - The new episode, excluded from the search.

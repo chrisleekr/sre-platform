@@ -138,6 +138,8 @@ export interface TriageRuntime {
   signal: AbortSignal;
   /** When `signal` aborts, in epoch milliseconds; absent when the caller sets no fixed end. */
   deadlineAt?: number;
+  /** Set for a check against an earlier episode, whose draft is discarded when it reports a different one. */
+  shortCheck?: true;
   /** Project one investigation step to the hub, in order. */
   onStep(kind: TranscriptKind, content: string): Promise<void>;
   /** Report trusted engine metadata before the first provider call. */

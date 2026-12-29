@@ -345,6 +345,8 @@ describe('Claude Agent SDK runtime', () => {
             outcome: 'inconclusive',
             summary: 'Draft',
             confidence: 40,
+            // Only a short check may skip the gate, so this stray answer must not.
+            sameAsEarlierEpisode: false,
             unknowns: [
               {
                 question: 'Which configuration is active?',

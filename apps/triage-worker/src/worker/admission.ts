@@ -143,7 +143,7 @@ export async function admitWorkerRun(
     return { admission, message };
   });
   if (result.message) await runtime.deps.hub.publishAppendedBestEffort(result.message);
-  return result.admission;
+  return { ...result.admission, automatic: trigger.automatic };
 }
 
 /**

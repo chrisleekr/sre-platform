@@ -233,7 +233,7 @@ export function reviewedEngine(engine: TriageEngine, generator: StructuredGenera
     if (check) {
       try {
         const short = await pass(
-          (checked) => engine.investigate(check, checked),
+          (checked) => engine.investigate(check, { ...checked, shortCheck: true }),
           (result) => result.sameAsEarlierEpisode === true,
         );
         miss =

@@ -466,6 +466,8 @@ test.each([
 
 test.each([
   ['checkout-1', false],
+  ['payments-2', false],
+  ['checkout-east', false],
   ['checkout-2', true],
 ])('a question about pod %s restates one about checkout-2: %s', (pod, expected) => {
   const question = (name: string) =>

@@ -131,6 +131,7 @@ test.each([
 
   expect(investigate).toHaveBeenCalledTimes(2);
   expect(investigate.mock.calls[1]![0]).toBe(input);
+  expect(investigate.mock.calls.map(([, bound]) => bound.shortCheck)).toEqual([true, undefined]);
   expect(reviewed.sessionId).toBe('full');
   expect(reviewed.review).toMatchObject({
     status: 'supported',

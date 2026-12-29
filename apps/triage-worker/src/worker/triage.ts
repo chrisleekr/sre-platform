@@ -122,9 +122,12 @@ export class TriageHandler {
               return '';
             }
           })(),
-          monitorKeys.then((keys) =>
-            loadEarlierEpisode(deps.appDb, job.tenantId, incidentId, keys),
-          ),
+          // A person who asked for an investigation gets a full one, never a check against another alert.
+          admission.automatic
+            ? monitorKeys.then((keys) =>
+                loadEarlierEpisode(deps.appDb, job.tenantId, incidentId, keys),
+              )
+            : undefined,
         ]);
         const runbookSection = renderRunbookSeeds(seeds);
         const brief = [blastRadius, runbookSection, budgetSection].filter(Boolean).join('\n\n');
