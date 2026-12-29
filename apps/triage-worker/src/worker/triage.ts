@@ -13,6 +13,7 @@ import { renderSloBrief, sloStatusForService } from '@sre/slo';
 import { computeIncidentBlastRadius, renderBlastRadius } from '@sre/topology';
 import { renderIncidentRelationContext } from '../relation-context';
 import type { WorkerDisposition } from './disposition';
+import { loadEarlierEpisode } from './earlier-episode';
 import type { WorkerEvidence } from './evidence';
 import { renderRunbookSeeds, summarizeRunbookSeeds } from './presentation';
 import type { EngineToolRuntime, WorkerRuntime } from './runtime';
@@ -65,7 +66,12 @@ export class TriageHandler {
       let toolRuntime: EngineToolRuntime | undefined;
       let executeRun: (() => Promise<boolean>) | null = null;
       try {
-        const [blastRadius, seeds, budgetSection, relationSection] = await Promise.all([
+        // Read once: the runbook seeds and the earlier-episode lookup both key on the monitors.
+        const monitorKeys = listIncidentSignals(deps.appDb, job.tenantId, incidentId).then(
+          (signals) => signals.flatMap((signal) => (signal.monitorKey ? [signal.monitorKey] : [])),
+          () => [] as string[],
+        );
+        const [blastRadius, seeds, budgetSection, relationSection, earlier] = await Promise.all([
           (async () => {
             try {
               return renderBlastRadius(
@@ -87,9 +93,7 @@ export class TriageHandler {
                     title: payload.title,
                     service: incident.service,
                     severity: incident.severity,
-                    monitorKeys: (
-                      await listIncidentSignals(deps.appDb, job.tenantId, incidentId)
-                    ).flatMap((signal) => (signal.monitorKey ? [signal.monitorKey] : [])),
+                    monitorKeys: await monitorKeys,
                   })
                 : [];
             } catch {
@@ -118,6 +122,9 @@ export class TriageHandler {
               return '';
             }
           })(),
+          monitorKeys.then((keys) =>
+            loadEarlierEpisode(deps.appDb, job.tenantId, incidentId, keys),
+          ),
         ]);
         const runbookSection = renderRunbookSeeds(seeds);
         const brief = [blastRadius, runbookSection, budgetSection].filter(Boolean).join('\n\n');
@@ -162,6 +169,7 @@ export class TriageHandler {
                     alert,
                     context: [context, runtime.platformIdentity].filter(Boolean).join('\n\n'),
                     evidence: firstPassEvidence,
+                    ...(earlier ? { earlierEpisode: earlier } : {}),
                   },
                   runtime,
                 ),

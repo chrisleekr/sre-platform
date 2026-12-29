@@ -48,6 +48,8 @@ export const investigationRuns = pgTable(
     provider: text('provider'),
     engineModel: text('engine_model'),
     engineSessionId: text('engine_session_id'),
+    // Prompts and gates change with the code, so outcomes are compared per build, not per date.
+    engineRevision: text('engine_revision'),
     turnBudget: integer('turn_budget').notNull().default(0),
     outcome: text('outcome').$type<InvestigationRunOutcome>(),
     result: jsonb('result').$type<Record<string, unknown>>(),

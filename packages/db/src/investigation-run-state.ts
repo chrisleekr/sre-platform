@@ -1,5 +1,5 @@
 import type { InvestigationOperation } from '@sre/contracts';
-import { and, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { Tx } from './rls';
 import { investigationRuns } from './schema';
 
@@ -75,5 +75,134 @@ export async function existingJobAdmissionTx(
     .limit(1);
   return existing
     ? { id: existing.id, admitted: !existing.admissionDenied, budget: existing.budget }
+    : null;
+}
+
+/**
+ * Reads the newest concluded finding for any of these monitors.
+ *
+ * @remarks A capped episode otherwise tells the responder nothing about an alert that was just
+ * investigated. Denied, failed and withheld runs are skipped.
+ *
+ * @param tx - Existing transaction that carries tenant scope.
+ * @param monitorKeys - Monitors of the capped episode.
+ */
+export async function latestMonitorRunSummaryTx(
+  tx: Tx,
+  monitorKeys: readonly string[],
+): Promise<{ incidentId: string; summary: string } | null> {
+  if (monitorKeys.length === 0) return null;
+  const keys = sql.join(
+    monitorKeys.map((monitorKey) => sql`${monitorKey}`),
+    sql`, `,
+  );
+  const [row] = await tx
+    .select({
+      incidentId: investigationRuns.incidentId,
+      summary: sql<string | null>`${investigationRuns.result}->>'summary'`,
+    })
+    .from(investigationRuns)
+    .where(
+      and(
+        eq(investigationRuns.admissionDenied, false),
+        inArray(investigationRuns.outcome, [
+          'conclusive',
+          'inconclusive',
+          'blocked_missing_capability',
+        ]),
+        sql`${investigationRuns.triggerMonitorKeys} && array[${keys}]::text[]`,
+        // A run whose review failed holds only a notice that its result is withheld.
+        sql`${investigationRuns.result}->'review'->>'status' is distinct from 'failed'`,
+      ),
+    )
+    .orderBy(desc(investigationRuns.completedAt))
+    .limit(1);
+  return row?.summary ? { incidentId: row.incidentId, summary: row.summary } : null;
+}
+
+/**
+ * Finds the reviewed full investigation a new episode is checked against before another one runs.
+ *
+ * @remarks Prefers the newest supported result of the same monitors within 7 days, so each pattern
+ * still gets a full investigation at least weekly. Otherwise takes a supported result finished in
+ * the last 10 minutes, which is usually another symptom of the same fault. A result that was itself
+ * a short check is never returned, so one wrong match cannot carry forward.
+ *
+ * @param tx - Existing transaction that carries tenant scope.
+ * @param incidentId - The new episode, excluded from the search.
+ * @param monitorKeys - Monitors of the new episode.
+ */
+export async function earlierEpisodeTx(
+  tx: Tx,
+  incidentId: string,
+  monitorKeys: readonly string[],
+): Promise<{
+  incidentId: string;
+  relation: 'recurrence' | 'concurrent';
+  episodes: number;
+  outcome: string;
+  result: unknown;
+} | null> {
+  const reviewedFull = and(
+    eq(investigationRuns.admissionDenied, false),
+    eq(investigationRuns.operation, 'investigate'),
+    inArray(investigationRuns.outcome, [
+      'conclusive',
+      'inconclusive',
+      'blocked_missing_capability',
+    ]),
+    sql`${investigationRuns.incidentId} <> ${incidentId}`,
+    sql`${investigationRuns.result}->'review'->>'status' = 'supported'`,
+    sql`${investigationRuns.result}->'review'->>'earlierEpisode' is distinct from 'matched'`,
+  );
+  const columns = {
+    incidentId: investigationRuns.incidentId,
+    outcome: investigationRuns.outcome,
+    result: investigationRuns.result,
+  };
+  if (monitorKeys.length > 0) {
+    const sameMonitor = sql`${investigationRuns.triggerMonitorKeys} && array[${sql.join(
+      monitorKeys.map((monitorKey) => sql`${monitorKey}`),
+      sql`, `,
+    )}]::text[]`;
+    const [row] = await tx
+      .select(columns)
+      .from(investigationRuns)
+      .where(
+        and(
+          reviewedFull,
+          sameMonitor,
+          sql`${investigationRuns.completedAt} > now() - interval '7 days'`,
+        ),
+      )
+      .orderBy(desc(investigationRuns.completedAt))
+      .limit(1);
+    if (row?.outcome) {
+      const [count] = await tx
+        .select({ episodes: sql<number>`count(distinct ${investigationRuns.incidentId})::int` })
+        .from(investigationRuns)
+        .where(
+          and(
+            sameMonitor,
+            sql`${investigationRuns.incidentId} <> ${incidentId}`,
+            sql`${investigationRuns.startedAt} > now() - interval '30 days'`,
+          ),
+        );
+      return {
+        ...row,
+        outcome: row.outcome,
+        relation: 'recurrence',
+        episodes: count?.episodes ?? 1,
+      };
+    }
+  }
+  const [row] = await tx
+    .select(columns)
+    .from(investigationRuns)
+    .where(and(reviewedFull, sql`${investigationRuns.completedAt} > now() - interval '10 minutes'`))
+    .orderBy(desc(investigationRuns.completedAt))
+    .limit(1);
+  return row?.outcome
+    ? { ...row, outcome: row.outcome, relation: 'concurrent', episodes: 0 }
     : null;
 }

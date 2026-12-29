@@ -4,6 +4,7 @@ import {
   getInvestigationSubject,
   incidentInvestigationMonitorKeys,
   incidentSignalInvestigationTriggerReason,
+  latestMonitorRunSummaryTx,
   listIncidentSignals,
   setInvestigationStatusTx,
   withTenant,
@@ -131,7 +132,14 @@ export async function admitWorkerRun(
     });
     const message = admission.admitted
       ? null
-      : await appendWorkerBudgetExhaustedTx(runtime, tx, job.tenantId, incident, admission.id);
+      : await appendWorkerBudgetExhaustedTx(
+          runtime,
+          tx,
+          job.tenantId,
+          incident,
+          admission.id,
+          await latestMonitorRunSummaryTx(tx, trigger.monitorKeys ?? []),
+        );
     return { admission, message };
   });
   if (result.message) await runtime.deps.hub.publishAppendedBestEffort(result.message);
@@ -146,6 +154,7 @@ export async function admitWorkerRun(
  * @param tenantId - Tenant that owns the incident.
  * @param incident - Incident whose automatic budget was exhausted.
  * @param runId - Terminal budget-exhausted run identifier.
+ * @param last - Newest finished investigation of the same alert, shown so the pause is not empty.
  */
 export async function appendWorkerBudgetExhaustedTx(
   runtime: WorkerRuntime,
@@ -153,7 +162,11 @@ export async function appendWorkerBudgetExhaustedTx(
   tenantId: string,
   incident: IncidentRow,
   runId: string,
+  last: { incidentId: string; summary: string } | null = null,
 ): Promise<HubMessage> {
+  // Another incident's finding is quoted on one line, not adopted as this incident's assessment.
+  const other = last && last.incidentId !== incident.id ? last : null;
+  const found = other?.summary.replace(/\s+/g, ' ').trim() ?? '';
   await setInvestigationStatusTx(
     tx,
     incident.id,
@@ -164,9 +177,14 @@ export async function appendWorkerBudgetExhaustedTx(
       author: 'system',
       kind: 'finding',
       content:
-        'Automatic investigation paused because its rolling budget is exhausted. Send a responder message to continue now.',
+        'Automatic investigation paused because its rolling budget is exhausted. Send a responder message to continue now.' +
+        (other && found
+          ? ` The last investigation of this alert (incident ${other.incidentId}) found: ${found.slice(0, 360)}`
+          : ''),
+      // Slack shows 360 characters of summary, so the quoted result is kept short enough to fit.
       summary:
-        'Investigation blocked by the automatic budget. A responder can continue the investigation manually.',
+        'Investigation blocked by the automatic budget. A responder can continue the investigation manually.' +
+        (found ? ` Last result for this alert: ${found.slice(0, 220)}` : ''),
       finding: {
         runId,
         outcome: 'budget_exhausted',

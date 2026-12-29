@@ -15,7 +15,7 @@ import {
 } from '@sre/platform-settings';
 import { selectClassifier, type Classifier } from './engine/classify';
 import { selectEngine, selectGenerator, selectVision } from './engine/select';
-import { reviewedEngine } from './engine/evidence-review';
+import { reviewedEngine } from './engine/reviewed-engine';
 import {
   ProviderUnavailableError,
   type LlmUsageObserver,

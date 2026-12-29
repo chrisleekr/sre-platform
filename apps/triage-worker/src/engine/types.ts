@@ -52,6 +52,27 @@ export interface TriageInput {
   context?: string;
   /** Durable evidence supplied before the engine starts, including first-pass connector context. */
   evidence?: InvestigationEvidence[];
+  /** A reviewed assessment this episode is checked against before a full investigation is spent. */
+  earlierEpisode?: EarlierEpisode;
+}
+
+/** The reviewed result of an earlier incident that a new episode probably repeats or shares a cause with. */
+export interface EarlierEpisode {
+  incidentId: string;
+  /** recurrence: the same monitor fired before. concurrent: another alert was assessed minutes ago. */
+  relation: 'recurrence' | 'concurrent';
+  /** Earlier incidents of the same monitor in the last 30 days; 0 for concurrent. */
+  episodes: number;
+  assessment: {
+    outcome: string;
+    summary: string;
+    confidence: number | null;
+    currentState: string | null;
+    impact: string | null;
+    hypotheses: { hypothesis: string; confidence: number; state?: string; evidence: string }[];
+    unknowns: { question: string; category: string }[];
+    nextStep: string | null;
+  };
 }
 
 /**
@@ -148,12 +169,20 @@ export interface EvidenceReviewProvenance {
   failureKind?: 'budget' | 'validation' | 'provider';
   /** Code-owned failure text, never provider output. */
   failureReason?: string;
-  /** cited_only when the review budget left uncited records unreviewed; absent when it failed. */
-  coverage?: 'full' | 'cited_only';
+  /** excerpts when oversized records were shortened to fit; absent when the review failed. */
+  coverage?: 'full' | 'excerpts';
   /** The engine's own verdict before review; the result's confidence is the reviewed value. */
   candidate: { outcome: TerminalOutcome; confidence: number };
   /** Reviewer explanation, capped at 4,000 characters. */
   detail?: string;
+  /** A second pass ran the first review's open checks before this review. */
+  followedUp?: true;
+  /** matched: a short check found the earlier episode's pattern and no full investigation ran. */
+  earlierEpisode?: 'matched' | 'not_matched';
+  /** Which earlier incident the short check compared against, and why it was chosen. */
+  earlierEpisodeOf?: Pick<EarlierEpisode, 'incidentId' | 'relation' | 'episodes'>;
+  /** Why a short check did not stand: the model's answer, the reviewer's verdict, or an error. */
+  earlierEpisodeMiss?: 'differs' | 'unanswered' | 'rejected' | 'failed';
 }
 
 export interface TriageResult {
@@ -204,6 +233,8 @@ export interface TriageResult {
   rankedHypotheses?: RankedHypothesis[];
   /** Material questions classified by why the available evidence could not close them. */
   unknowns?: InvestigationGap[];
+  /** The engine's answer to whether this episode repeats the supplied earlier one. */
+  sameAsEarlierEpisode?: boolean | null;
   /** Conclusive, evidence-backed causal promotions over server-numbered candidates. */
   causalFindings?: CausalFinding[];
   /** Evidence-backed free-form cause tags awaiting human acceptance. */

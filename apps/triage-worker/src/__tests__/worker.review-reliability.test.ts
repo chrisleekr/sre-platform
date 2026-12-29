@@ -10,7 +10,7 @@ import {
   serializeSignalFence,
   withTenant,
 } from '@sre/db';
-import { reviewedEngine } from '../engine/evidence-review';
+import { reviewedEngine } from '../engine/reviewed-engine';
 import { makeFakeEngine, makeFakeGenerator } from '../engine/fake';
 import type { StructuredGenerator, TriageResult } from '../engine/types';
 import { createFixture } from './worker.fixture';

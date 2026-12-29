@@ -257,7 +257,7 @@ describe('terminal binding + disposition', () => {
 
     expect(turn).toBe(3);
     expect(toolResults.find((item) => item.id === 'draft')?.content).toContain(
-      'machine-checkable questions',
+      'questions an available tool can still answer',
     );
     expect(result).toMatchObject({
       summary: 'checked',
@@ -267,6 +267,60 @@ describe('terminal binding + disposition', () => {
           attemptedEvidenceIds: [evidenceId],
         },
       ],
+    });
+  });
+
+  it('accepts a short check that reports a different episode without a challenge', async () => {
+    let turn = 0;
+    const provider: LoopProvider = {
+      toolSpecs: () => [],
+      userMsg: (text) => text,
+      call: async () => {
+        turn += 1;
+        return {
+          text: '',
+          toolCalls: [
+            {
+              id: 'draft',
+              name: REPORT_FINDINGS_NAME,
+              input: {
+                outcome: 'inconclusive',
+                summary: 'A different node is affected.',
+                confidence: 40,
+                sameAsEarlierEpisode: false,
+                unknowns: [
+                  {
+                    question: 'Which configuration is active?',
+                    category: 'observable',
+                    evidenceKind: 'runtime_configuration',
+                    attemptedEvidenceIds: [],
+                  },
+                ],
+              },
+            },
+          ],
+          stopReason: 'tool_use',
+          assistantMsg: {},
+        };
+      },
+      toolResultMsgs: (results) => results,
+    };
+
+    const result = await runLoop({
+      ...base,
+      provider,
+      ctx: __fixture.ctx(),
+      path: 'investigate',
+      tools: [__fixture.uniformArrayTool()],
+      maxTurns: 4,
+      terminals: [REPORT_FINDINGS_NAME],
+    });
+
+    // The draft is discarded for a full investigation, so closing its questions would be wasted.
+    expect(turn).toBe(1);
+    expect(result).toMatchObject({
+      summary: 'A different node is affected.',
+      sameAsEarlierEpisode: false,
     });
   });
 

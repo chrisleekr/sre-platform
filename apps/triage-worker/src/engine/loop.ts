@@ -135,6 +135,7 @@ function buildResult(
     causalFindings?: TriageResult['causalFindings'];
     causeTagSuggestions?: TriageResult['causeTagSuggestions'];
     nextStep?: string | null;
+    sameAsEarlierEpisode?: boolean | null;
     detail?: string;
     replyPurpose?: TriageResult['replyPurpose'];
     currentState?: string | null;
@@ -164,6 +165,9 @@ function buildResult(
       ? { causeTagSuggestions: fields.causeTagSuggestions }
       : {}),
     ...(fields.nextStep !== undefined ? { nextStep: fields.nextStep } : {}),
+    ...(fields.sameAsEarlierEpisode != null
+      ? { sameAsEarlierEpisode: fields.sameAsEarlierEpisode }
+      : {}),
   };
 }
 
@@ -254,6 +258,7 @@ function interpretTerminal(args: RunLoopArgs, call: ToolCall): TriageResult {
     causalFindings: findings.causalFindings,
     causeTagSuggestions: findings.causeTagSuggestions,
     nextStep: findings.nextStep,
+    sameAsEarlierEpisode: findings.sameAsEarlierEpisode,
   });
 }
 
@@ -346,10 +351,10 @@ export async function runLoop(args: RunLoopArgs): Promise<TriageResult> {
       }
       if (terminal.name === REPORT_FINDINGS_NAME) {
         const findings = parseReportFindings(terminal.input);
-        const closure = evidenceClosureDecision(findings.unknowns, receipts, {
+        const closure = evidenceClosureDecision(findings.unknowns, {
           challengeUsed,
           // A closure needs one evidence turn followed by the reserved terminal turn.
-          canContinue: turn <= maxTurns - 3,
+          canContinue: turn <= maxTurns - 3 && findings.sameAsEarlierEpisode !== false,
         });
         if (closure.challenge) {
           challengeUsed = true;

@@ -116,9 +116,10 @@ Recovery advice is reviewed too. A later observation does not erase an earlier m
 different time window. Evidence searches match individual terms; an empty search is not proof that
 the incident has no relevant evidence.
 
-Large evidence is reviewed in up to six source-linked chunks, then synthesized only after complete
-coverage. The limit is 480,000 serialized evidence characters and seven calls sharing the original
-deadline. Budget, timeout, malformed-output and citation failures report incomplete review, not a
+Large evidence for an assessment or reply is reviewed in one call, with each oversized record
+shortened. A recovery check instead reads all of it in up to six source-linked chunks, then
+synthesizes only after complete coverage, within 480,000 serialized evidence characters and seven
+calls sharing the original deadline. Budget, timeout, malformed-output and citation failures report incomplete review, not a
 detected contradiction. Unchecked procedures are withheld; durable evidence remains available.
 
 ## Capture guidance for next time
@@ -135,7 +136,9 @@ proven remedy. Both are searchable in later investigations. Saving knowledge doe
 incident lifecycle, modify infrastructure, or commit a file to a repository.
 
 Slack receives a concise takeaway and an incident link; the complete document remains in the
-conversation. Ask a follow-up there to discuss the guide without restarting the diagnosis.
+conversation. Ask a follow-up there to discuss the guide without restarting the diagnosis. A guide
+saved by the automatic review after an incident resolves stays on the dashboard and is not sent to
+Slack.
 
 An unsupported request to write a repository document may offer platform
 knowledge capture instead. Only the requesting member can confirm that saved offer with **Yes**,

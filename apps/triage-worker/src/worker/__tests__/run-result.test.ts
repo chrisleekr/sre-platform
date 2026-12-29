@@ -106,3 +106,36 @@ test('a trusted finding names a cause only when a hypothesis is leading', () => 
   );
   expect(finding).not.toHaveProperty('likelyCause');
 });
+
+test('an unfinished review is marked withheld, and only the run says why', () => {
+  const reviewed = (status: 'failed' | 'rejected') => ({
+    ...rejected,
+    reviewGaps: ['reason'],
+    review: { status, coverage: 'full' as const, candidate: rejected },
+  });
+  const build = (status: 'failed' | 'rejected') =>
+    incidentFindingPayload(reviewed(status), 'run-1', 'not_promoted', 'investigation_inconclusive');
+  expect(build('failed').withheld).toBe(true);
+  expect(build('failed')).not.toHaveProperty('gaps');
+  expect(investigationRunResult(reviewed('failed')).gaps).toEqual(['reason']);
+  expect(build('rejected')).not.toHaveProperty('withheld');
+  expect(build('rejected').gaps).toEqual(['reason']);
+});
+
+test('only a matched short check marks the finding as a repeat', () => {
+  const earlierEpisodeOf = { incidentId: 'i0', relation: 'recurrence' as const, episodes: 74 };
+  const review = {
+    status: 'supported' as const,
+    candidate: { outcome: 'inconclusive' as const, confidence: 60 },
+    earlierEpisodeOf,
+  };
+  const payload = (earlierEpisode: 'matched' | 'not_matched') =>
+    incidentFindingPayload(
+      { ...rejected, review: { ...review, earlierEpisode } },
+      'run-1',
+      'not_promoted',
+      'investigation_inconclusive',
+    );
+  expect(payload('matched').repeatOf).toEqual({ relation: 'recurrence', episodes: 74 });
+  expect(payload('not_matched')).not.toHaveProperty('repeatOf');
+});

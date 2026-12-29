@@ -1,3 +1,4 @@
+import { shouldMirrorToSurfaces } from '@sre/hub';
 import { describe, expect, test } from 'vitest';
 import { DistilSchema } from '../runbook-consumer';
 import {
@@ -143,6 +144,29 @@ describe('automatic learning pass', () => {
     await handler(makeJob({ id: 'job-2' }));
     expect(append.mock.calls[0]![2].originMessageId).toBe('knowledge-document:inc-1:rb-new:job-2');
   });
+
+  // A system text message is not mirrored to surfaces, a system reply is.
+  test.each([
+    ['an automatic pass', automaticJob, undefined, 'text' as const],
+    ['a requested pass', () => makeJob(), undefined, 'reply' as const],
+    ['an adopted pass', automaticJob, adopted, 'reply' as const],
+  ])(
+    'publishes the document of %s with the right audience',
+    async (_name, job, jobPayload, kind) => {
+      const captured = { id: 'rb-1', title: 'RB', content: 'c', category: 'investigation' };
+      for (const saved of [undefined, captured]) {
+        const { handler, append } = setup({
+          distil: investigationDistil,
+          jobPayload,
+          captured: saved,
+        });
+        await handler(job());
+        expect(append).toHaveBeenCalledTimes(1);
+        expect(append.mock.calls[0]![2]).toMatchObject({ author: 'system', kind });
+        expect(shouldMirrorToSurfaces({ author: 'system', kind })).toBe(kind === 'reply');
+      }
+    },
+  );
 });
 
 describe('environment fact bounds', () => {

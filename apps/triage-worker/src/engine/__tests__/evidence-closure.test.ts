@@ -10,7 +10,7 @@ const observable = (attemptedEvidenceIds: string[] = []) => ({
 
 describe('evidenceClosureDecision', () => {
   test('challenges an unattempted observable question once', () => {
-    const decision = evidenceClosureDecision([observable()], [], {
+    const decision = evidenceClosureDecision([observable()], {
       challengeUsed: false,
       canContinue: true,
     });
@@ -18,24 +18,29 @@ describe('evidenceClosureDecision', () => {
     expect(decision.message).toContain('runtime_configuration');
   });
 
-  test('accepts a durable cited attempt regardless of its outcome', () => {
-    const evidenceId = '11111111-1111-4111-8111-111111111111';
-    expect(
-      evidenceClosureDecision(
-        [observable([evidenceId])],
-        [{ evidenceId, tool: 'read_configuration', outcome: 'unavailable' }],
-        { challengeUsed: false, canContinue: true },
-      ),
-    ).toEqual({ challenge: false, message: null });
+  test('challenges a partial answer once even when it cites an attempt', () => {
+    const partial = {
+      ...observable(['11111111-1111-4111-8111-111111111111']),
+      category: 'partial_evidence' as const,
+    };
+    const first = evidenceClosureDecision([partial], { challengeUsed: false, canContinue: true });
+    expect(first.challenge).toBe(true);
+    expect(first.message).toContain('a check to run now');
+    expect(evidenceClosureDecision([partial], { challengeUsed: true, canContinue: true })).toEqual({
+      challenge: false,
+      message: null,
+    });
   });
 
-  test('challenges partial evidence that cites no durable attempt', () => {
-    expect(
-      evidenceClosureDecision([{ ...observable(), category: 'partial_evidence' }], [], {
-        challengeUsed: false,
-        canContinue: true,
-      }).challenge,
-    ).toBe(true);
+  test('challenges an observable question even when it cites a record', () => {
+    const evidenceId = '11111111-1111-4111-8111-111111111111';
+    const decision = evidenceClosureDecision([observable([evidenceId])], {
+      challengeUsed: false,
+      canContinue: true,
+    });
+    expect(decision.challenge).toBe(true);
+    expect(decision.message).toContain('Which configuration is active?');
+    expect(decision.message).toContain('report inconclusive');
   });
 
   test('never challenges human decisions or an exhausted closure budget', () => {
@@ -45,13 +50,13 @@ describe('evidenceClosureDecision', () => {
       evidenceKind: null,
     };
     expect(
-      evidenceClosureDecision([operatorDecision], [], {
+      evidenceClosureDecision([operatorDecision], {
         challengeUsed: false,
         canContinue: true,
       }).challenge,
     ).toBe(false);
     expect(
-      evidenceClosureDecision([observable()], [], {
+      evidenceClosureDecision([observable()], {
         challengeUsed: true,
         canContinue: true,
       }).challenge,

@@ -12,7 +12,7 @@ import { eq } from 'drizzle-orm';
 import { makeSlackPoster } from '@sre/surfaces';
 import { createFixture as createSlackFixture } from '../../../../packages/surfaces/src/__tests__/slack.fixture';
 import { makeFakeEngine, makeFakeGenerator } from '../engine/fake';
-import { reviewedEngine } from '../engine/evidence-review';
+import { reviewedEngine } from '../engine/reviewed-engine';
 import type { TriageResult } from '../engine/types';
 import { createFixture } from './worker.fixture';
 
@@ -205,6 +205,12 @@ describe('TriageWorker resume dispositions', () => {
           summary: 'Earlier draft',
           detail: 'STALE-DIAGNOSTIC-DETAIL',
           confidence: 0,
+          review: {
+            status: 'supported',
+            candidate: { outcome: 'inconclusive', confidence: 60 },
+            earlierEpisode: 'matched',
+            earlierEpisodeOf: { incidentId: randomUUID(), relation: 'recurrence', episodes: 3 },
+          },
         };
       },
     });
@@ -228,6 +234,10 @@ describe('TriageWorker resume dispositions', () => {
         content: expect.stringContaining('New responder context'),
       }),
     );
+    // The withdrawn draft matched an earlier episode, and the notice must not repeat that claim.
+    const notice = history.find((message) => message.finding);
+    expect(notice?.content).toContain('New responder context');
+    expect(notice?.finding).not.toHaveProperty('repeatOf');
     expect(await getIncident(__fixture.app.db, __fixture.tenantId, incidentId)).toMatchObject({
       rcaSummary: null,
       status: 'open',

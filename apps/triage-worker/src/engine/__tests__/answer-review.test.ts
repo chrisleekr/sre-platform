@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, vi } from 'vitest';
-import { reviewedEngine, reviewInvestigation } from '../evidence-review';
+import { reviewInvestigation } from '../evidence-review';
+import { reviewedEngine } from '../reviewed-engine';
 import { makeFakeEngine, makeFakeGenerator } from '../fake';
 import { investigationRunResult, restrictEvidenceToReceipts } from '../../worker/run-result';
 import type { ResumeInput, TriageResult, TriageRuntime } from '../types';

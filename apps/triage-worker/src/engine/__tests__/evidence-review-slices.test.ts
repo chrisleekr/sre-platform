@@ -5,14 +5,23 @@ import { evidenceReviewSchema, reviewInvestigation } from '../evidence-review';
 import { ProviderRateLimitError, type StructuredGenerator, type TriageResult } from '../types';
 
 const evidenceId = randomUUID();
+// Only recovery is reviewed slice by slice: partial coverage must never authorize resolution.
 const candidate: TriageResult = {
   provider: 'fake',
   sessionId: 'slice-review',
   outcome: 'conclusive',
-  disposition: 'reply',
+  disposition: 'recovery',
   turnBudget: 1,
   summary: 'The observed service state is understood.',
   confidence: 70,
+  recovery: {
+    outcome: 'recovered',
+    recovered: true,
+    evidence: [],
+    evidenceIds: [evidenceId],
+    unknowns: [],
+    nextStep: null,
+  },
 };
 const source = {
   id: evidenceId,
@@ -154,7 +163,7 @@ test.each(['"', '\\', '\n', '\r', '\t', '\b', '\f', '\u0000'])(
     expect(calls).toBe(1);
     expect(result.outcome).toBe('inconclusive');
     expect(JSON.stringify(response)).toBe(serialized);
-    const diagnostic = result.unknowns?.at(-1)?.question ?? '';
+    const diagnostic = result.recovery?.questions?.[0]?.question ?? '';
     expect(diagnostic).toMatch(/slice/i);
     expect(diagnostic).toContain(String(serialized.length));
     expect(diagnostic).toContain('4000');
@@ -182,7 +191,7 @@ test.each(['incomplete', 'foreign', 'final verdict'])(
     );
     expect(calls).toBe(1);
     expect(result).toMatchObject({ outcome: 'inconclusive', confidence: 0 });
-    expect(result.unknowns?.at(-1)?.question).toMatch(/slice/i);
+    expect(result.recovery?.questions?.[0]?.question).toMatch(/slice/i);
   },
 );
 
@@ -348,7 +357,7 @@ test('a slice note citing only a record its chunk never read is rejected', async
   );
   expect(calls).toBe(1);
   expect(result).toMatchObject({ outcome: 'inconclusive', confidence: 0 });
-  expect(result.unknowns?.at(-1)?.question).toMatch(/slice/i);
+  expect(result.recovery?.questions?.[0]?.question).toMatch(/slice/i);
 });
 
 test('an elision marker already in the transcript is not charged or repeated, and the opener stays', async () => {

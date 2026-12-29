@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 
 import {
   beginInvestigationRun,
@@ -13,7 +13,7 @@ import {
   tenants,
   type DbHandle,
 } from '..';
-import { inArray } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 
 let admin: DbHandle;
 let app: DbHandle;
@@ -83,4 +83,24 @@ test('a run superseded by its successor stays hidden behind the earlier run', as
   const detail = await getIncidentDetail(app.db, tenantId, incidentId);
 
   expect(detail?.latestInvestigationRun).toMatchObject({ id: earlier });
+});
+
+test.each([
+  ['a built image', '1dc100f9', '1dc100f9'],
+  ['an image built without a revision', 'unknown', null],
+  ['an image with an empty revision', '', null],
+  ['a local process', undefined, null],
+])('a completed run records the revision of %s', async (_name, value, expected) => {
+  const { tenantId, incidentId } = await incidentWithTenant();
+  vi.stubEnv('SRE_REVISION', value);
+  try {
+    const runId = await failedRun(tenantId, incidentId, { summary: 'Engine execution failed.' });
+    const [run] = await admin.db
+      .select({ engineRevision: investigationRuns.engineRevision })
+      .from(investigationRuns)
+      .where(eq(investigationRuns.id, runId));
+    expect(run?.engineRevision).toBe(expected);
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

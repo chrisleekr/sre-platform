@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from 'vitest';
 import { makeFakeGenerator } from '../fake';
-import { EVIDENCE_REVIEW_INSTRUCTION, reviewInvestigation } from '../evidence-review';
+import {
+  EVIDENCE_REVIEW_INSTRUCTION,
+  restatesQuestion,
+  reviewInvestigation,
+} from '../evidence-review';
 import type { TriageResult } from '../types';
 
 const evidenceId = randomUUID();
@@ -397,25 +401,65 @@ test('an engine blocked choice that also saw a contradiction is not blocked', as
   expect(result.outcome).toBe('inconclusive');
 });
 
-test('an engine blocked choice reviewed only on its cited records is not blocked', async () => {
-  // Uncited records too large for one review force the cited-only fallback.
-  const uncited = Array.from({ length: 3 }, () => ({
-    ...evidence[0]!,
-    id: randomUUID(),
-    output: 'x'.repeat(200_000),
-  }));
-  const result = await reviewInvestigation(
-    insufficientReview(),
-    engineBlocked,
-    [...evidence, ...uncited],
-    new AbortController().signal,
-  );
-  expect(result.review?.coverage).toBe('cited_only');
-  expect(result.outcome).toBe('inconclusive');
-});
+test.each([
+  // The reviewer still reads at least as much of each record as the engine did.
+  [3, 'blocked_missing_capability'],
+  // So many large records that the reviewer reads less than the engine did.
+  [60, 'inconclusive'],
+] as const)(
+  'an engine blocked choice reviewed with %i cut records ends %s',
+  async (count, outcome) => {
+    const uncited = Array.from({ length: count }, () => ({
+      ...evidence[0]!,
+      id: randomUUID(),
+      output: 'x'.repeat(200_000),
+    }));
+    const result = await reviewInvestigation(
+      insufficientReview(),
+      engineBlocked,
+      [...evidence, ...uncited],
+      new AbortController().signal,
+    );
+    expect(result.review?.coverage).toBe('excerpts');
+    expect(result.outcome).toBe(outcome);
+  },
+);
 
 test('the reviewer is told an operator decision is not missing proof', () => {
   expect(EVIDENCE_REVIEW_INSTRUCTION).toContain(
     'A question classified operator_decision is a human choice, not missing proof. Never reject for it or list it in gaps.',
   );
+});
+
+test('a gap that restates an open question of the candidate is listed once', async () => {
+  const added = 'Was the memory limit changed recently? Read the deployment history.';
+  const gaps = ['Which dashboard query drove the memory spike? Read the Grafana query log.', added];
+  const generator = makeFakeGenerator(() => ({
+    supported: false,
+    rejection: 'insufficient_evidence',
+    summary: 'Grafana was OOMKilled at 09:12Z.',
+    gaps,
+    evidenceIds: [evidenceId],
+  }));
+  const result = await reviewInvestigation(
+    generator,
+    candidate,
+    evidence,
+    new AbortController().signal,
+  );
+  // The candidate's own entry stays; the responder list still carries both reviewer gaps.
+  expect(result.unknowns?.map((unknown) => unknown.question)).toEqual([priorGap.question, added]);
+  expect(result.reviewGaps).toEqual(gaps);
+});
+
+test.each([
+  ['Did the faults drop after 04:05? Re-run the rate query.', true],
+  ['Did the disk fill after 04:05? Re-run the rate query.', false],
+  ['', false],
+])('restatesQuestion(%j) is %s', (gap, expected) => {
+  expect(
+    restatesQuestion(gap, [
+      'Did the faults drop after 04:05? The range query returned late points.',
+    ]),
+  ).toBe(expected);
 });

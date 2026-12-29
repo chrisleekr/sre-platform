@@ -287,25 +287,30 @@ export function makeRunbookHandler(
 
   const post = (tenantId: string, incidentId: string, content: string): Promise<unknown> =>
     hub.append(tenantId, incidentId, { author: 'system', kind: 'text', content });
-  const publishDocument = (
+  const publishDocument = async (
     tenantId: string,
     incidentId: string,
-    jobId: string,
+    job: Job,
     saved: { id: string; title: string | null; content: string; category: string },
     action = 'saved',
-  ) =>
-    hub.append(tenantId, incidentId, {
+  ) => {
+    // A pass nobody asked for stays on the dashboard, because system text is not mirrored to
+    // surfaces. Silencing it first means a later request runs on its own instead of adopting it.
+    const unrequested =
+      (job.payload as RunbookRequestPayload).automatic === true && (await silence(job));
+    return hub.append(tenantId, incidentId, {
       author: 'system',
-      kind: 'reply',
+      kind: unrequested ? 'text' : 'reply',
       // Keyed per job: a later job refining the same document posts its own revision, while a
       // redelivery of this job stays one message.
-      originMessageId: `knowledge-document:${incidentId}:${saved.id}:${jobId}`,
+      originMessageId: `knowledge-document:${incidentId}:${saved.id}:${job.id}`,
       summary:
         saved.category === 'runbook'
           ? `Runbook ${action}: ${saved.title ?? 'Incident guide'}. Saved in this workspace; no repository changed.`
           : `Diagnostic guide saved: ${saved.title ?? 'Incident guide'}. Cause or remedy is not verified; the full guide is in this incident.`,
       content: `# ${saved.title ?? 'Incident guide'}\n\n${saved.category === 'runbook' ? `Runbook ${action}` : 'Saved investigation note'}: ${saved.id}. ${saved.category === 'runbook' ? 'Human review required before reuse.' : 'Diagnostic guidance, not a verified remediation.'} No repository changed.\n\n${saved.content}`,
     });
+  };
 
   return async (
     job: Job,
@@ -331,7 +336,7 @@ export function makeRunbookHandler(
     // request after the automatic pass) refines through the decide step instead.
     const captured = await readCaptured(tenantId, incidentId, job.createdAt);
     if (captured) {
-      await publishDocument(tenantId, incidentId, job.id, captured);
+      await publishDocument(tenantId, incidentId, job, captured);
       return;
     }
 
@@ -415,7 +420,7 @@ export function makeRunbookHandler(
       await publishDocument(
         tenantId,
         incidentId,
-        job.id,
+        job,
         { ...saved, title, content, category },
         targetId ? 'refined' : 'created',
       );
