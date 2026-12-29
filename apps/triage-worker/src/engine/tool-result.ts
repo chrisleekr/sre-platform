@@ -71,7 +71,8 @@ function clipStrings(value: unknown, limit: number, keepEnd: boolean): unknown {
 
 /**
  * Cut a tool's output to `maxCharacters` of model encoding, keeping the part that matters: the newest
- * lines of a log, a share of every runbook found, and otherwise the start.
+ * lines of a log, a share of every runbook found, and otherwise the start. The evidence reviewer cuts
+ * with this too, so it reads the same part of a record as the investigator did.
  */
 export function cutForModel(tool: string, data: unknown, maxCharacters: number): string {
   const keepEnd = LOG_TOOL.test(tool);
