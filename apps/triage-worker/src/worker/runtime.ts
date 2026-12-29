@@ -17,6 +17,7 @@ export interface EngineToolRuntime {
   ctx: ToolContext;
   tools: ToolDefinition<any, any>[];
   signal: AbortSignal;
+  deadlineAt?: number;
   onStep: (kind: TranscriptKind, content: string) => Promise<void>;
   executionMetadata: InvestigationExecutionMetadata | null;
   evidenceReceipts: EvidenceReceipt[];
@@ -42,7 +43,7 @@ export class WorkerRuntime {
   async tools(
     tenantId: string,
     incident: IncidentRow,
-    options: { mirrorSteps?: boolean; signal: AbortSignal },
+    options: { mirrorSteps?: boolean; signal: AbortSignal; deadlineAt?: number },
   ): Promise<EngineToolRuntime> {
     const ctx: ToolContext = {
       tenantId,
@@ -86,6 +87,7 @@ export class WorkerRuntime {
       tools,
       platformIdentity,
       signal: options.signal,
+      deadlineAt: options.deadlineAt,
       onStep,
       get executionMetadata() {
         return executionMetadata;

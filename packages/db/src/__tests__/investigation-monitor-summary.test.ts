@@ -103,7 +103,7 @@ test('a capped episode reads the newest concluded finding of the same monitor', 
   });
   await finish(monitorKey, 'inconclusive', {
     summary: 'New responder context arrived during investigation.',
-    review: { status: 'supported', withdrawn: true },
+    withdrawn: true,
   });
   await finish(monitorKey, 'failed', { summary: 'Investigation failed.' });
   await finish(monitorKey, 'conclusive', { summary: 'The alert cleared.' }, 'verify-recovery');
@@ -122,7 +122,7 @@ test('a capped episode reads the newest concluded finding of the same monitor', 
 test('a new episode is checked against the newest supported full investigation', async () => {
   const tenantId = await makeTenant('Earlier episode');
   const monitorKey = `earlier-episode-${randomUUID()}`;
-  const finish = async (summary: string, review: Record<string, unknown>) => {
+  const finish = async (summary: string, review: Record<string, unknown>, withdrawn?: true) => {
     const incident = await openIncident(tenantId);
     const run = await admitInvestigationRun(app.db, tenantId, incident.id, {
       jobId: randomUUID(),
@@ -137,7 +137,7 @@ test('a new episode is checked against the newest supported full investigation',
       engineSessionId: 'earlier-episode',
       turnBudget: 8,
       outcome: 'inconclusive',
-      result: { summary, review },
+      result: { summary, review, withdrawn },
       evidenceIds: [],
     });
     return incident.id;
@@ -148,7 +148,7 @@ test('a new episode is checked against the newest supported full investigation',
   // a responder's message withdrew.
   await finish('A short check.', { status: 'supported', earlierEpisode: 'matched' });
   await finish('A rejected result.', { status: 'rejected' });
-  await finish('A withdrawn result.', { status: 'supported', withdrawn: true });
+  await finish('A withdrawn result.', { status: 'supported' }, true);
   const episode = (await openIncident(tenantId)).id;
 
   const earlier = (incidentId: string, keys: string[], tenant = tenantId) =>

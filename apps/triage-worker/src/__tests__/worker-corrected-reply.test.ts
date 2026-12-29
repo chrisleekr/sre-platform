@@ -243,11 +243,58 @@ describe('TriageWorker resume dispositions', () => {
       .select({ result: investigationRuns.result })
       .from(investigationRuns)
       .where(eq(investigationRuns.incidentId, incidentId));
-    expect(run?.result).toMatchObject({ review: { status: 'supported', withdrawn: true } });
+    expect(run?.result).toMatchObject({ withdrawn: true, review: { status: 'supported' } });
     expect(await getIncident(__fixture.app.db, __fixture.tenantId, incidentId)).toMatchObject({
       rcaSummary: null,
       status: 'open',
     });
+  });
+
+  test('marks an unreviewed run withdrawn when a responder writes during it', async () => {
+    const { id: incidentId } = await createIncident(__fixture.app.db, __fixture.tenantId, {
+      fingerprint: randomUUID(),
+      alertSource: 'slack',
+      service: 'checkout',
+      severity: 'sev3',
+    });
+    const deadlineAt = Date.now() + 60_000;
+    let seenDeadline: number | undefined;
+    const worker = __fixture.workerWithEngine({
+      ...makeFakeEngine(),
+      investigate: async (_input, runtime): Promise<TriageResult> => {
+        seenDeadline = runtime.deadlineAt;
+        await __fixture.hub.append(__fixture.tenantId, incidentId, {
+          author: 'human',
+          authorUserId: __fixture.actorUserId,
+          content: 'Correction: the affected service is payments.',
+        });
+        return {
+          provider: 'fake',
+          sessionId: 'unreviewed',
+          outcome: 'budget_exhausted',
+          turnBudget: 1,
+          summary: 'Ran out of turns.',
+          confidence: 0,
+        };
+      },
+    });
+    await worker.handle(
+      {
+        id: randomUUID(),
+        tenantId: __fixture.tenantId,
+        type: 'triage',
+        attempts: 1,
+        payload: { incidentId, alert: { title: 'Checkout is slow' } },
+      },
+      { signal: new AbortController().signal, deadlineAt },
+    );
+    expect(seenDeadline).toBe(deadlineAt);
+    const [run] = await __fixture.admin.db
+      .select({ outcome: investigationRuns.outcome, result: investigationRuns.result })
+      .from(investigationRuns)
+      .where(eq(investigationRuns.incidentId, incidentId));
+    expect(run).toMatchObject({ outcome: 'inconclusive', result: { withdrawn: true } });
+    expect(run?.result).not.toHaveProperty('review');
   });
 
   test.each([

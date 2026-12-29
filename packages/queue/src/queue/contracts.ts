@@ -27,6 +27,8 @@ export interface Job {
 export interface JobContext {
   /** Aborts with a DeadlineExceededError when this attempt's processing ceiling passes. Handlers must stop work and throw; the queue never abandons a pending handler. */
   signal: AbortSignal;
+  /** When `signal` aborts, in epoch milliseconds, so optional work can be left out near the end. */
+  deadlineAt?: number;
 }
 
 /** One-argument handlers still typecheck; handlers that run long work take the context. */

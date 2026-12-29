@@ -106,13 +106,14 @@ async function main(): Promise<void> {
         for (const item of cases) {
           state.currentCase = item.name;
           const signal = AbortSignal.timeout(DEFAULT_MAX_PROCESSING_MS);
+          const deadlineAt = Date.now() + DEFAULT_MAX_PROCESSING_MS;
           // The managed engine is already the reviewed one.
           const result = await manager.execute(
             { tenantId, operation: 'investigate', signal },
             ({ engine }) =>
               engine.investigate(
                 { incident: item.incident, alert: item.alert, evidence: item.evidence },
-                replayRuntime(item, signal),
+                { ...replayRuntime(item, signal), deadlineAt },
               ),
           );
           const score = scoreReplay(result, item.expected);

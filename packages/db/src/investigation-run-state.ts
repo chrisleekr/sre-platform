@@ -79,7 +79,7 @@ export async function existingJobAdmissionTx(
 }
 
 /** A withdrawn run holds only a notice that a responder wrote while it ran. */
-const notWithdrawn = sql`${investigationRuns.result}->'review'->>'withdrawn' is null`;
+const notWithdrawn = sql`${investigationRuns.result}->>'withdrawn' is null`;
 
 /**
  * Reads the newest concluded finding for any of these monitors.

@@ -1,4 +1,3 @@
-import { DEFAULT_MAX_PROCESSING_MS } from '@sre/queue';
 import { citedEvidenceIds } from './evidence-review-budget';
 import { reviewInvestigation } from './evidence-review';
 import { providerLinks, renderedFindingText } from './provider-links';
@@ -102,20 +101,14 @@ export function earlierEpisodeInput(input: TriageInput): TriageInput | null {
 /** Put normal and fallback conclusions behind one review boundary for every configured engine.
  * @param engine - Provider adapter that gathers evidence.
  * @param generator - Raw structured reviewer with shared usage accounting.
- * @param maxProcessingMs - Ceiling on one attempt, which bounds the optional follow-up pass.
  */
-export function reviewedEngine(
-  engine: TriageEngine,
-  generator: StructuredGenerator,
-  maxProcessingMs = DEFAULT_MAX_PROCESSING_MS,
-): TriageEngine {
+export function reviewedEngine(engine: TriageEngine, generator: StructuredGenerator): TriageEngine {
   const run = async (
     input: TriageInput,
     runtime: TriageRuntime,
     execute: (bound: TriageRuntime) => Promise<TriageResult>,
     followUp = false,
   ): Promise<TriageResult> => {
-    const followUpEndsAt = Date.now() + maxProcessingMs - SAVE_RESERVE_MS;
     const records = new Map(
       (input.evidence ?? []).flatMap((item) => (item.id ? [[item.id, item] as const] : [])),
     );
@@ -272,9 +265,13 @@ export function reviewedEngine(
     let outcome = matched ?? (await pass(execute));
     const next =
       followUp && !matched ? followUpInput(input, outcome.result, outcome.reviewed) : null;
-    const followUpMs = followUpEndsAt - Date.now();
-    if (next && followUpMs > 0) {
-      const signal = AbortSignal.any([runtime.signal, AbortSignal.timeout(followUpMs)]);
+    const followUpMs =
+      runtime.deadlineAt === undefined ? null : runtime.deadlineAt - SAVE_RESERVE_MS - Date.now();
+    if (next && (followUpMs === null || followUpMs > 0)) {
+      const signal =
+        followUpMs === null
+          ? runtime.signal
+          : AbortSignal.any([runtime.signal, AbortSignal.timeout(followUpMs)]);
       try {
         const second = await pass(
           (follow) =>

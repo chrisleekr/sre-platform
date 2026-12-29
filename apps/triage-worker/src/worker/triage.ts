@@ -154,7 +154,7 @@ export class TriageHandler {
                 Object.entries(payload.alert).filter(([key]) => key !== 'currentMessage'),
               )
             : payload.alert;
-        const runtime = await this.runtime.tools(job.tenantId, incident, { signal: ctx.signal });
+        const runtime = await this.runtime.tools(job.tenantId, incident, ctx);
         toolRuntime = runtime;
         executeRun = () =>
           this.disposition.runEngine(

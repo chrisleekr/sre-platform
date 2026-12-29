@@ -264,6 +264,7 @@ export class QueueConsumer {
       }
     })();
     const deadline = new AbortController();
+    const deadlineAt = Date.now() + this.maxProcessingMs;
     const ceiling = setTimeout(
       () => deadline.abort(new DeadlineExceededError(this.maxProcessingMs)),
       this.maxProcessingMs,
@@ -369,7 +370,7 @@ export class QueueConsumer {
           attempts,
           createdAt: job.createdAt,
         },
-        { signal: deadline.signal },
+        { signal: deadline.signal, deadlineAt },
       );
       if (!settled) {
         settled = true;

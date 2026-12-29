@@ -136,6 +136,8 @@ export interface TriageRuntime {
   tools: ToolDefinition<any, any>[];
   /** The job's processing deadline. Engines must stop when it aborts and surface the reason. */
   signal: AbortSignal;
+  /** When `signal` aborts, in epoch milliseconds; absent when the caller sets no fixed end. */
+  deadlineAt?: number;
   /** Project one investigation step to the hub, in order. */
   onStep(kind: TranscriptKind, content: string): Promise<void>;
   /** Report trusted engine metadata before the first provider call. */
@@ -183,8 +185,6 @@ export interface EvidenceReviewProvenance {
   earlierEpisodeOf?: Pick<EarlierEpisode, 'incidentId' | 'relation' | 'episodes'>;
   /** Why a short check did not stand: the model's answer, the reviewer's verdict, or an error. */
   earlierEpisodeMiss?: 'differs' | 'unanswered' | 'rejected' | 'failed';
-  /** A responder wrote during the run, so a notice replaced the reviewed conclusion. */
-  withdrawn?: true;
 }
 
 export interface TriageResult {
@@ -247,6 +247,8 @@ export interface TriageResult {
   reviewGaps?: string[];
   /** How evidence review decided this result; absent when the result was not reviewed. */
   review?: EvidenceReviewProvenance;
+  /** A responder wrote during the run, so a notice replaced the conclusion. */
+  withdrawn?: true;
   /** Provider pages built from admitted evidence for entities a surface may link. */
   links?: FindingLink[];
   /** The provider model that produced the result (e.g. claude-opus-4-8). */

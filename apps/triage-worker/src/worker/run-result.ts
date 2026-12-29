@@ -173,6 +173,7 @@ export function investigationRunResult(result: TriageResult): Record<string, unk
     ...(result.nextStep !== undefined ? { nextStep: result.nextStep || null } : {}),
     ...(result.reviewGaps?.length ? { gaps: result.reviewGaps } : {}),
     ...(result.review !== undefined ? { review: result.review } : {}),
+    ...(result.withdrawn ? { withdrawn: true } : {}),
     ...(result.causalFindings !== undefined
       ? {
           causalFindings: result.causalFindings.map((finding) => ({

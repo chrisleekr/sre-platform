@@ -186,9 +186,9 @@ test('a follow-up stops in time to save the first result', async () => {
   const engine = reviewedEngine(
     { ...makeFakeEngine(), investigate },
     makeFakeGenerator(() => rejection),
-    10 * 60_000,
   );
-  const result = await engine.investigate(input, runtime());
+  const deadlineAt = Date.now() + 10 * 60_000;
+  const result = await engine.investigate(input, { ...runtime(), deadlineAt });
   const [limitMs] = timeout.mock.calls[0]!;
   timeout.mockRestore();
   warn.mockRestore();
@@ -202,9 +202,9 @@ test('a follow-up is skipped when no time is left for it', async () => {
   const engine = reviewedEngine(
     { ...makeFakeEngine(), investigate },
     makeFakeGenerator(() => rejection),
-    60_000,
   );
-  const result = await engine.investigate(input, runtime());
+  const deadlineAt = Date.now() + 60_000;
+  const result = await engine.investigate(input, { ...runtime(), deadlineAt });
   expect(investigate).toHaveBeenCalledOnce();
   expect(result.review).toMatchObject({ status: 'rejected' });
 });
