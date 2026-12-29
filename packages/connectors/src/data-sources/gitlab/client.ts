@@ -76,6 +76,15 @@ export async function responseArray(response: Response, url: string): Promise<un
   return body;
 }
 
+/** The error for a failed response, with its status so the failure is classified. */
+export function gitLabApiError(status: number): Error {
+  return Object.assign(new Error(`gitlab api ${status}`), {
+    status,
+    // GitLab also answers 404 for what the token cannot see, so a 404 is not proof of absence.
+    ...(status === 404 ? { failureCategory: 'permission_denied' } : {}),
+  });
+}
+
 export async function requestArrayPage(
   fetchImpl: FetchLike,
   url: string,
@@ -90,7 +99,7 @@ export async function requestArrayPage(
     // Don't follow redirects: a 3xx from the configured host could otherwise bypass the host guard.
     redirect: 'error',
   });
-  if (!res.ok) throw Object.assign(new Error(`gitlab api ${res.status}`), { status: res.status });
+  if (!res.ok) throw gitLabApiError(res.status);
   return { response: res, values: await responseArray(res, url) };
 }
 
@@ -233,7 +242,7 @@ export async function apiFetch(
     signal: boundedSignal(API_TIMEOUT_MS, signal),
     redirect: 'error',
   });
-  if (!res.ok) throw Object.assign(new Error(`gitlab api ${res.status}`), { status: res.status });
+  if (!res.ok) throw gitLabApiError(res.status);
   const ct = res.headers.get('content-type') ?? '';
   if (ct.includes('application/json')) {
     const text = await readBoundedText(res, MAX_JSON_RESPONSE_BYTES);

@@ -59,8 +59,12 @@ async function fetchJobLogs(
     if (res.ok) return clampTail(await res.text(), MAX_LOG_CHARS);
     throw Object.assign(new Error(`github api ${res.status}`), {
       status: res.status,
-      // GitHub reports a rate limit as 403, which would otherwise read as permission denied.
-      ...(isRateLimited(res) ? { failureCategory: 'rate_limited' } : {}),
+      // GitHub reports a rate limit as 403, and answers 404 for what the token cannot see.
+      ...(isRateLimited(res)
+        ? { failureCategory: 'rate_limited' }
+        : res.status === 404
+          ? { failureCategory: 'permission_denied' }
+          : {}),
     });
   }
   const location = res.headers.get('location');

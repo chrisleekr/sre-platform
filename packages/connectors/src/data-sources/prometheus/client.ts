@@ -52,8 +52,9 @@ export function parseStepSeconds(step: string | number): number {
       Number(m[1]) *
       { s: 1, m: 60, h: 3_600, d: 86_400, w: 604_800 }[m[2] as 's' | 'm' | 'h' | 'd' | 'w']
     );
-  throw new Error(
-    `prometheus connector: unparseable step '${step}' (use seconds or e.g. 15s, 1m, 1h)`,
+  throw requestRejected(
+    `prometheus connector: unparseable step '${step}'`,
+    `unparseable step '${step}' (use seconds or e.g. 15s, 1m, 1h)`,
   );
 }
 
@@ -66,7 +67,8 @@ export function resolveStepSeconds(
     return Math.max(MIN_STEP_S, Math.ceil(rangeSeconds / DEFAULT_POINTS));
   const seconds = parseStepSeconds(step);
   // A non-positive (or NaN) step yields Infinity points; reject precisely (Prometheus refuses it too).
-  if (!(seconds > 0)) throw new Error('prometheus connector: step must be positive');
+  if (!(seconds > 0))
+    throw requestRejected('prometheus connector: step must be positive', 'step must be positive');
   return seconds;
 }
 

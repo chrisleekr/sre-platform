@@ -324,6 +324,23 @@ describe('query_range', () => {
     ).rejects.toThrow(/range too wide for step/);
   });
 
+  test.each([
+    [{ step: '1h30m' }, /unparseable step '1h30m' \(use seconds/],
+    [{ step: '0' }, /step must be positive/],
+    [{ start: 'yesterday' }, /unparseable time 'yesterday' \(use ISO 8601/],
+  ])('says how to correct %j before sending it', async (input, rejection) => {
+    const { impl, calls } = fakeFetch();
+    await expect(
+      toolNamed(conn(impl), 'query_range').run({
+        query: 'up',
+        start: 'now-1h',
+        end: 'now',
+        ...input,
+      }),
+    ).rejects.toMatchObject({ status: 400, rejection: expect.stringMatching(rejection) });
+    expect(calls).toHaveLength(0);
+  });
+
   test('rejects a non-positive step', async () => {
     const c = conn(fakeFetch().impl);
     await expect(

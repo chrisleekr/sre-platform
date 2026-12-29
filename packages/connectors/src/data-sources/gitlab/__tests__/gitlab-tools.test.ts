@@ -423,7 +423,8 @@ describe('group-scoped GitLab connector', () => {
     );
     await expect(
       toolByName(connector, 'api_get').run({ project: '42', path: 'jobs/1' }),
-    ).rejects.toMatchObject({ status: 404 });
+      // GitLab hides what the token cannot see behind a 404, so it must not read as absence.
+    ).rejects.toMatchObject({ status: 404, failureCategory: 'permission_denied' });
   });
 
   test('refuses tool reads for a project outside the synchronized group catalog', async () => {

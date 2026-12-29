@@ -95,7 +95,7 @@ describe('get_job_logs — redirect handling', () => {
     await expect(t.run({ job_id: 1 })).rejects.toThrow(/github api 500/);
   });
 
-  it('classes a 403 from the logs endpoint as a rate limit only with rate-limit headers', async () => {
+  it('classes a refused logs request by its rate-limit headers and hidden targets', async () => {
     const failureOf = async (reply: Reply) => {
       const { fetchImpl } = makeFetch(
         withMint((url) => (url.endsWith('/logs') ? reply : { status: 404 })),
@@ -113,6 +113,10 @@ describe('get_job_logs — redirect handling', () => {
     const denied = await failureOf({ status: 403 });
     expect(denied).toMatchObject({ status: 403 });
     expect(denied).not.toHaveProperty('failureCategory');
+    expect(await failureOf({ status: 404 })).toMatchObject({
+      status: 404,
+      failureCategory: 'permission_denied',
+    });
   });
 
   it('surfaces a non-ok blob fetch', async () => {
