@@ -336,6 +336,82 @@ describe('group-scoped GitLab connector', () => {
     expect(fetches).toBe(0);
   });
 
+  test('api_get reads an unencoded full project path as relative to that project', async () => {
+    const urls: string[] = [];
+    const connector = makeGitLabConnector(
+      cfg({
+        settings: { baseUrl: 'https://gitlab.example.com', groupId: 7 },
+        repositories: catalog,
+      }),
+      fakeToolFetch((url) => {
+        urls.push(url);
+        return jsonRes(200, []);
+      }),
+      publicLookup,
+    );
+    await toolByName(connector, 'api_get').run({
+      project: '42',
+      path: 'projects/Platform/services/checkout/jobs',
+    });
+    expect(urls.map((url) => new URL(url).pathname)).toEqual([
+      '/api/v4/projects/platform%2Fservices%2Fcheckout/jobs',
+    ]);
+  });
+
+  test.each([
+    'projects/42',
+    'projects/42/',
+    'projects/platform%2Fservices%2Fcheckout',
+    'projects/platform%2Fservices%2Fcheckout/',
+    'projects/platform/services/checkout',
+    'projects/platform/services/checkout/',
+    'projects/platform/services/checkout?per_page=1',
+  ])('api_get refuses %s, which names nothing beneath the project', async (path) => {
+    let fetches = 0;
+    const connector = makeGitLabConnector(
+      cfg({
+        settings: { baseUrl: 'https://gitlab.example.com', groupId: 7 },
+        repositories: catalog,
+      }),
+      fakeToolFetch(() => {
+        fetches += 1;
+        return jsonRes(200, []);
+      }),
+      publicLookup,
+    );
+    await expect(
+      toolByName(connector, 'api_get').run({ project: '42', path }),
+    ).rejects.toMatchObject({
+      status: 400,
+      rejection: 'give a path beneath the project, for example "jobs"',
+    });
+    expect(fetches).toBe(0);
+  });
+
+  test('api_get passes on a catalog failure instead of blaming the path', async () => {
+    const failure = new Error('catalog timed out');
+    const connector = makeGitLabConnector(
+      cfg({
+        settings: { baseUrl: 'https://gitlab.example.com', groupId: 7 },
+        repositories: {
+          ...catalog,
+          search: async (query: string) => {
+            if (query !== '42') throw failure;
+            return catalog.search(query);
+          },
+        },
+      }),
+      fakeToolFetch(() => jsonRes(200, [])),
+      publicLookup,
+    );
+    await expect(
+      toolByName(connector, 'api_get').run({
+        project: '42',
+        path: 'projects/platform%2Fservices%2Fcheckout/jobs',
+      }),
+    ).rejects.toBe(failure);
+  });
+
   test('reports the HTTP status of a failed read so it is classified', async () => {
     const connector = makeGitLabConnector(
       cfg({

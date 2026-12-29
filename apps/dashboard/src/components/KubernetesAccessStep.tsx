@@ -119,7 +119,8 @@ function KubernetesAccessInstallation({
         <p id={`${apiGroupsId}-help`} className="mt-1 text-xs text-ink-muted">
           Optional, comma-separated, for example longhorn.io, postgresql.cnpg.io. Grants read-only
           get and list on every resource in each group. A custom resource can hold sensitive values,
-          so list only the groups investigations need.
+          so list only the groups investigations need. Groups are not saved, so enter every group
+          you want to keep each time you generate the manifest.
         </p>
       </div>
       {error ? (

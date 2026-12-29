@@ -141,6 +141,21 @@ describe('makeKubernetesConnector tools()', () => {
     ]);
   });
 
+  test('list_resources keeps the metadata namespace over a printer column of that name', async () => {
+    const { impl } = toolFetch(() => ({
+      json: {
+        kind: 'Table',
+        columnDefinitions: [{ name: 'Namespace', priority: 0 }],
+        rows: [{ cells: ['remote'], object: { metadata: { namespace: 'shop' } } }],
+      },
+    }));
+    const out = (await k8sTool('list_resources', cfg(), impl).run({
+      apiVersion: 'v1',
+      resource: 'pods',
+    })) as { items: unknown[] };
+    expect(out.items).toEqual([{ Namespace: 'shop' }]);
+  });
+
   test('list_resources says a selector list is incomplete when the count is unknown', async () => {
     const { impl } = toolFetch(() => ({
       json: { kind: 'Table', metadata: { continue: 'token' }, columnDefinitions: [], rows: [] },

@@ -99,7 +99,13 @@ function rejectionDetail(error: unknown): string | undefined {
   if (typeof error !== 'object' || error === null) return undefined;
   const { rejection } = error as Record<string, unknown>;
   if (typeof rejection !== 'string') return undefined;
-  return rejection.replace(/\s+/g, ' ').trim().slice(0, REJECTION_MAX_CHARACTERS) || undefined;
+  // Postgres jsonb rejects a lone surrogate, so a pair split by the cut is dropped.
+  const bounded = rejection
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, REJECTION_MAX_CHARACTERS)
+    .replace(/[\uD800-\uDBFF]$/u, '');
+  return bounded || undefined;
 }
 
 /**

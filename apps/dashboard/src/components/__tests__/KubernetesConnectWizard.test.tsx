@@ -320,6 +320,7 @@ describe('KubernetesConnectWizard', () => {
 
     const field = screen.getByRole('textbox', { name: 'Custom resource API groups' });
     fireEvent.change(field, { target: { value: ' longhorn.io, postgresql.cnpg.io, ' } });
+    await waitFor(() => expect(onFetchManifest).toHaveBeenCalledTimes(2));
     expect(onFetchManifest.mock.lastCall![0].apiGroups).toEqual([
       'longhorn.io',
       'postgresql.cnpg.io',
@@ -329,6 +330,21 @@ describe('KubernetesConnectWizard', () => {
     await act(async () => resolvers[0]!('kind: Older'));
     expect(screen.getAllByText(/kind: Newer/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/kind: Older/)).toBeNull();
+  });
+
+  test('drops the old manifest at once and makes one request for several quick changes', async () => {
+    const { onFetchManifest } = renderWizard();
+    await driveToStep(2);
+
+    const field = screen.getByRole('textbox', { name: 'Custom resource API groups' });
+    fireEvent.change(field, { target: { value: 'longhorn' } });
+    expect(screen.queryByText(/kind: Namespace/)).toBeNull();
+    fireEvent.change(field, { target: { value: 'longhorn.i' } });
+    fireEvent.change(field, { target: { value: 'longhorn.io' } });
+    await screen.findByText(/kubectl apply -f -/i);
+
+    expect(onFetchManifest).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(onFetchManifest).mock.lastCall![0].apiGroups).toEqual(['longhorn.io']);
   });
 
   test('keeps the API groups field and its value when the manifest is rejected', async () => {

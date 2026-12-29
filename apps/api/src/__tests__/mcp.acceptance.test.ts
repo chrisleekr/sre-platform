@@ -124,6 +124,11 @@ beforeAll(async () => {
           description: 'List uptime tests for the incident service.',
           inputSchema: z.object({ limit: z.number().int().min(1).max(10).default(5) }),
           run: async ({ limit }) => {
+            if (limit === 9)
+              throw Object.assign(new Error('synthetic refusal'), {
+                status: 400,
+                rejection: 'limit is refused',
+              });
             if (limit === 10) throw new Error('synthetic provider failure');
             return {
               dataSourceId: config.id,
@@ -418,6 +423,11 @@ describe('incident-scoped MCP facade', () => {
       evidenceId: expect.stringMatching(/^[0-9a-f-]{36}$/),
     });
     const failedEvidenceId = (failed.structuredContent as { evidenceId: string }).evidenceId;
+    const refused = await client.callTool({ name: secondaryToolName, arguments: { limit: 9 } });
+    expect(refused.structuredContent).toMatchObject({
+      failure: 'invalid_request',
+      detail: 'limit is refused',
+    });
     const audit = await withTenant(appDb.db, tenantId, (tx) =>
       tx
         .select({

@@ -371,13 +371,13 @@ export function listRows(v: unknown): unknown[] {
     const cells = Array.isArray(row.cells) ? row.cells : [];
     const namespace = str(obj(obj(row.object).metadata).namespace);
     return {
-      // The table has no namespace column, and a name alone does not identify a namespaced object.
-      ...(namespace ? { Namespace: namespace } : {}),
       ...Object.fromEntries(
         columns.flatMap((column, i) =>
           column.priority === 0 ? [[String(column.name), cells[i] ?? null]] : [],
         ),
       ),
+      // A name alone does not identify a namespaced object, and a printer column may reuse this key.
+      ...(namespace ? { Namespace: namespace } : {}),
     };
   });
 }

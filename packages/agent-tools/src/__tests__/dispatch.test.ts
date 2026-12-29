@@ -512,6 +512,8 @@ describe('tool failure classes', () => {
 
     const long = await runTool(refused('x'.repeat(5_000)), ctx, {});
     expect(long).toMatchObject({ detail: 'x'.repeat(300) });
+    const split = await runTool(refused('x'.repeat(299) + '😀'), ctx, {});
+    expect(split).toMatchObject({ detail: 'x'.repeat(299) });
     // Only a string is a reason; anything else is dropped.
     expect(await runTool(refused({ token: 'LEAKED' }), ctx, {})).not.toHaveProperty('detail');
   });
