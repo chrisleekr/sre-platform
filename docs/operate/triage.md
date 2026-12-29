@@ -82,7 +82,7 @@ Run the replay against a local development database, which supplies the model se
 bun apps/triage-worker/src/evals/investigation-replay.ts --run
 ```
 
-It needs Docker, `SECRETS_MASTER_KEY` and a loopback `DATABASE_URL`. Compare one replay with another, not with the original run: a case carries no blast radius, runbook or related-incident context.
+It needs Docker, `SECRETS_MASTER_KEY`, a loopback `DATABASE_URL` and `NODE_ENV=development`, which lets its throwaway database use the default password. Compare one replay with another, not with the original run: a case carries no blast radius, runbook or related-incident context.
 
 A replay scores how a conclusion is drawn from fixed evidence. It does not score which checks an investigation chooses to run, so also compare live runs before and after the change. A run that an engine finished records the source revision of the image that ran it in `investigation_runs.engine_revision`, so the comparison does not depend on knowing when a rollout finished. A run has no revision when it finished before this column existed, when admission refused it before an engine started, when a restart interrupted it and a later run superseded it, or when the image was built without a revision.
 
