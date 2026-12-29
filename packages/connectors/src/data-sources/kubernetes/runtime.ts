@@ -12,9 +12,13 @@ type FetchLike = typeof fetch;
 /**
  * A non-2xx API-server response. Carries the status so callers can branch (e.g. a metrics 404 means
  * metrics-server is not installed, not a failure) while keeping the `k8s api <status>` message.
+ * `reason` is the server's own text, so match it against known wording before showing it.
  */
 export class K8sApiError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    readonly reason?: string,
+  ) {
     super(`k8s api ${status}`);
     this.name = 'K8sApiError';
   }
@@ -297,11 +301,22 @@ async function validateApiBase(
   return apiUrl.slice(0, end);
 }
 
+/** The `message` of a Kubernetes Status body, or undefined when the body is not one. */
+async function statusMessage(res: Response): Promise<string | undefined> {
+  const { text } = await readStreamingTail(res, MAX_LOG_BYTES);
+  try {
+    return str(obj(JSON.parse(text)).message)?.trim();
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * A bearer-authenticated client confined to the tenant's cluster API. Three read shapes share the
  * same init (Authorization header, pinned TLS, 8s timeout, redirect:error):
  * - `kjson` parses JSON and throws `K8sApiError` on non-2xx (the strict path);
- * - `ktext` returns the last 64KiB of the raw body (pod logs) with the same throw-on-error guard;
+ * - `ktext` returns the last 64KiB of the raw body (pod logs) with the same throw-on-error guard,
+ *   plus the server's reason on a 400;
  * - `kstat` returns the status code without throwing (the probe path, which must distinguish
  *   200/401/403/404); a network/timeout error still rejects.
  * Shared by `fetchTriageContext`, `snapshot`, the generic tools, and `probeKubernetes`. `signal` is
@@ -344,7 +359,11 @@ export async function k8sClient(
     },
     ktext: async (path) => {
       const res = await doFetch(path);
-      if (!res.ok) throw new K8sApiError(res.status);
+      if (!res.ok)
+        throw new K8sApiError(
+          res.status,
+          res.status === 400 ? await statusMessage(res) : undefined,
+        );
       return (await readStreamingTail(res, MAX_LOG_BYTES)).text;
     },
     // No throw on a non-2xx: the probe reads the status to classify reachability and authorization.

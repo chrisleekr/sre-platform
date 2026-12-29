@@ -224,6 +224,42 @@ describe('makeKubernetesConnector tools()', () => {
     expect(out.log).toBe('line1\nline2');
   });
 
+  const refusedLog = (text: string) =>
+    k8sTool('get_pod_logs', cfg(), toolFetch(() => ({ status: 400, text })).impl).run({
+      namespace: 'checkout',
+      name: 'checkout-abc',
+    });
+  const status = (message: string) => JSON.stringify({ kind: 'Status', code: 400, message });
+
+  test.each([
+    'container "app" in pod "checkout-abc" is waiting to start: trying and failing to pull image',
+    'container "app" in pod "checkout-abc" is terminated',
+    'container "app" in pod "checkout-abc" is not available',
+    'previous terminated container "app" in pod "checkout-abc" not found',
+  ])('get_pod_logs reports a container without a log as an answer: %s', async (message) => {
+    // The kubelet ends its message with a newline.
+    expect(await refusedLog(status(`${message}\n`))).toEqual({ unavailable: message });
+  });
+
+  test.each([
+    'a container name must be specified for pod checkout-abc, choose one of: [app proxy]',
+    'container web is not valid for pod checkout-abc',
+  ])('get_pod_logs says how to correct the container name: %s', async (message) => {
+    await expect(refusedLog(status(message))).rejects.toMatchObject({
+      status: 400,
+      rejection: message,
+    });
+  });
+
+  test.each([status('unrecognised provider text'), 'not json', ''])(
+    'get_pod_logs keeps an unknown refusal out of the investigation: %j',
+    async (body) => {
+      const failure = await Promise.resolve(refusedLog(body)).catch((error: unknown) => error);
+      expect(failure).toMatchObject({ message: 'k8s api 400', status: 400 });
+      expect(failure).not.toHaveProperty('rejection');
+    },
+  );
+
   test('list_events defaults to Warning and maps events', async () => {
     const { impl, calls } = toolFetch(() => ({ json: eventsResp }));
     const out = (await k8sTool('list_events', cfg(), impl).run({ namespace: 'checkout' })) as {

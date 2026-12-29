@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import type { ConnectorConfig } from '../../registry';
 import { dnsLookup, type HostLookup } from '../../ssrf';
+import { requestRejected } from '../../request-rejection';
 import { trimObject } from '../../shared/kubernetes/trim';
 import type { ConnectorTool, ToolRunOptions } from '../../types';
 import { obj, str } from '../../values';
@@ -36,6 +37,29 @@ async function readMetrics(
   } catch (e) {
     if (e instanceof K8sApiError && e.status === 404)
       return { unavailable: 'metrics-server not installed' };
+    throw e;
+  }
+}
+
+// The kubelet answers 400 for every failed log read, so only the wording tells a container that has
+// no log from a mistake in the call.
+const NO_LOG =
+  /^(?:previous terminated )?container "[^"]+" in pod "[^"]+" (?:is waiting to start|is terminated|is not available|not found)/;
+const WRONG_CONTAINER =
+  /^(?:a container name must be specified for pod |container \S+ is not valid for pod )/;
+
+/** Read a pod log, degrading a container that has none to a soft `unavailable` with the reason. */
+async function readLog(
+  client: { ktext: (path: string) => Promise<string> },
+  path: string,
+): Promise<unknown> {
+  try {
+    return { log: await client.ktext(path) };
+  } catch (e) {
+    if (e instanceof K8sApiError && e.reason) {
+      if (NO_LOG.test(e.reason)) return { unavailable: e.reason };
+      if (WRONG_CONTAINER.test(e.reason)) throw requestRejected(e.message, e.reason);
+    }
     throw e;
   }
 }
@@ -207,9 +231,7 @@ export function makeK8sTools(
         if (sinceSeconds != null) qs.set('sinceSeconds', String(sinceSeconds));
         if (previous) qs.set('previous', 'true');
         const client = await k8sClient(config, fetchImpl, lookup, call?.signal);
-        return {
-          log: await client.ktext(`/api/v1/namespaces/${namespace}/pods/${name}/log?${qs}`),
-        };
+        return readLog(client, `/api/v1/namespaces/${namespace}/pods/${name}/log?${qs}`);
       },
     }),
 

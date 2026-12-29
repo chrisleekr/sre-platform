@@ -235,7 +235,7 @@ and never in the address, pin your CA, time out after eight seconds, and refuse 
 
 A resource list returns the columns `kubectl get` prints, plus the namespace, instead of full objects. A server without table support returns full objects. When the list stops at its limit, the result says how many items are missing, or that the number is unknown. Reading one resource still returns the whole object.
 
-Pod logs keep the newest 64 KiB. When the investigator's view of a log is shortened further, it keeps the newest lines.
+Pod logs keep the newest 64 KiB. When the investigator's view of a log is shortened further, it keeps the newest lines. A container that has no log, for example because its image cannot be pulled, is reported with that reason instead of as a failed check.
 
 ## Secrets in results
 
