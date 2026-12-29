@@ -234,6 +234,25 @@ describe('kubernetes RBAC manifest route', () => {
     expect(JSON.stringify(await res.json())).not.toContain('../x');
   });
 
+  test('grants the comma-separated API groups', async () => {
+    const res = await __fixture.api.request(
+      '/connectors/kubernetes/manifest?apiGroups=longhorn.io,postgresql.cnpg.io',
+      { headers: { authorization: `Bearer ${await __fixture.sign(__fixture.orgA, ['admin'])}` } },
+    );
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('apiGroups: ["longhorn.io", "postgresql.cnpg.io"]');
+  });
+
+  test('rejects a wildcard API group with the fixed error (400)', async () => {
+    const res = await __fixture.api.request('/connectors/kubernetes/manifest?apiGroups=*', {
+      headers: { authorization: `Bearer ${await __fixture.sign(__fixture.orgA, ['admin'])}` },
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      error: 'invalid namespace, service account name or API group',
+    });
+  });
+
   test('rejects a non-kubernetes type (400)', async () => {
     const res = await __fixture.api.request('/connectors/datadog/manifest', {
       headers: { authorization: `Bearer ${await __fixture.sign(__fixture.orgA, ['admin'])}` },

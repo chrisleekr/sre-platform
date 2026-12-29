@@ -1,6 +1,7 @@
 import { assertSafeHttpsUrl, type HostLookup } from '../../ssrf';
 import { str } from '../../values';
 import { boundedSignal } from '../../request-signal';
+import { readStreamingTail } from '../../shared/streaming-tail';
 
 export type FetchLike = typeof fetch;
 
@@ -61,35 +62,6 @@ export async function readBoundedText(response: Response, maxBytes: number): Pro
   }
 }
 
-export async function readStreamingTail(
-  response: Response,
-  maxBytes: number,
-): Promise<{ text: string; truncated: boolean }> {
-  if (!response.body) return { text: '', truncated: false };
-  const reader = response.body.getReader();
-  let tail = new Uint8Array(0);
-  let total = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) {
-      return {
-        text: new TextDecoder().decode(tail),
-        truncated: total > maxBytes,
-      };
-    }
-    total += value.byteLength;
-    if (value.byteLength >= maxBytes) {
-      tail = value.slice(value.byteLength - maxBytes);
-      continue;
-    }
-    const keepFromExisting = Math.min(tail.byteLength, maxBytes - value.byteLength);
-    const next = new Uint8Array(keepFromExisting + value.byteLength);
-    next.set(tail.subarray(tail.byteLength - keepFromExisting));
-    next.set(value, keepFromExisting);
-    tail = next;
-  }
-}
-
 export function requestedPageSize(url: string): number {
   const requested = Number(new URL(url).searchParams.get('per_page')) || DEFAULT_PER_PAGE;
   return Math.min(Math.max(1, Math.floor(requested)), MAX_PER_PAGE);
@@ -118,7 +90,7 @@ export async function requestArrayPage(
     // Don't follow redirects: a 3xx from the configured host could otherwise bypass the host guard.
     redirect: 'error',
   });
-  if (!res.ok) throw new Error(`gitlab api ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(`gitlab api ${res.status}`), { status: res.status });
   return { response: res, values: await responseArray(res, url) };
 }
 
@@ -261,7 +233,7 @@ export async function apiFetch(
     signal: boundedSignal(API_TIMEOUT_MS, signal),
     redirect: 'error',
   });
-  if (!res.ok) throw new Error(`gitlab api ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(`gitlab api ${res.status}`), { status: res.status });
   const ct = res.headers.get('content-type') ?? '';
   if (ct.includes('application/json')) {
     const text = await readBoundedText(res, MAX_JSON_RESPONSE_BYTES);

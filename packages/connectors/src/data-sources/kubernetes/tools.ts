@@ -5,9 +5,12 @@ import { trimObject } from '../../shared/kubernetes/trim';
 import type { ConnectorTool, ToolRunOptions } from '../../types';
 import { obj, str } from '../../values';
 import { resourcePath, validateSegment } from './path';
-import { K8sApiError, itemsOf, k8sClient, mapEvent } from './runtime';
+import { K8sApiError, TABLE_ACCEPT, itemsOf, k8sClient, listRows, mapEvent } from './runtime';
 
 type FetchLike = typeof fetch;
+
+// The whole tail is streamed within the request timeout, so an unbounded one would fail instead.
+const MAX_TAIL_LINES = 2_000;
 
 /**
  * Tie a Zod input schema to a typed `run` body while returning the erased `ConnectorTool` the
@@ -141,8 +144,9 @@ export function makeK8sTools(
       description:
         'List resources of a kind by apiVersion and plural resource, with optional label/field ' +
         'selectors. Omit namespace for a cluster-scoped resource or to span all namespaces; provide ' +
-        'it to scope to one namespace. Secrets are refused. Values are returned unredacted; bulky ' +
-        'managedFields metadata is dropped.',
+        'it to scope to one namespace. Secrets are refused. Returns the columns kubectl get prints, ' +
+        'not full objects: use get_resource for the spec, status, labels or last crash reason of one. ' +
+        '`more` is present when the list is incomplete.',
       inputSchema: z.object({
         apiVersion: z.string(),
         resource: z.string(),
@@ -164,15 +168,25 @@ export function makeK8sTools(
         if (labelSelector) qs.set('labelSelector', labelSelector);
         if (fieldSelector) qs.set('fieldSelector', fieldSelector);
         const client = await k8sClient(config, fetchImpl, lookup, call?.signal);
-        const data = await client.kjson(`${path}?${qs.toString()}`);
-        return { items: itemsOf(data).map(trimObject) };
+        const data = await client.kjson(`${path}?${qs.toString()}`, TABLE_ACCEPT);
+        const { continue: next, remainingItemCount } = obj(obj(data).metadata);
+        return {
+          // First, so a cut of a long list cannot hide that it is incomplete. The API leaves the
+          // count unset when a selector is used.
+          ...(next
+            ? {
+                more: `${remainingItemCount ?? 'an unknown number of'} further items are not listed; narrow with a namespace or selector, or raise limit`,
+              }
+            : {}),
+          items: listRows(data),
+        };
       },
     }),
 
     tool({
       name: 'get_pod_logs',
       description:
-        'Read a pod container log (bounded to the last 64KiB). Defaults to the last 200 lines; ' +
+        'Read a pod container log (bounded to the last 64KiB). Defaults to the last 200 lines, at most 2000; ' +
         'set previous:true for the prior container instance after a crash.',
       inputSchema: z.object({
         namespace: z.string(),
@@ -186,9 +200,8 @@ export function makeK8sTools(
         validateSegment('namespace', namespace);
         validateSegment('name', name);
         const qs = new URLSearchParams({
-          tailLines: String(tailLines ?? 200),
-          // Cap the body so a huge log cannot exhaust the worker's memory (CWE-400).
-          limitBytes: '65536',
+          // No limitBytes: it counts from the oldest line. ktext bounds memory from the newest instead.
+          tailLines: String(Math.min(tailLines ?? 200, MAX_TAIL_LINES)),
         });
         if (container) qs.set('container', container);
         if (sinceSeconds != null) qs.set('sinceSeconds', String(sinceSeconds));

@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { SkeletonBlock } from './LoadingSkeleton';
 import { SetupCommand } from './SetupCommand';
 import { installCommand } from './KubernetesConnectSupport';
@@ -9,6 +10,8 @@ export function KubernetesAccessStep({
   manifest,
   error,
   onRetry,
+  apiGroups,
+  onApiGroupsChange,
 }: {
   accessMode: 'existing' | 'create';
   onAccessModeChange: (value: 'existing' | 'create') => void;
@@ -16,6 +19,8 @@ export function KubernetesAccessStep({
   manifest: string;
   error: string;
   onRetry: () => void;
+  apiGroups: string;
+  onApiGroupsChange: (value: string) => void;
 }) {
   return (
     <>
@@ -67,7 +72,13 @@ export function KubernetesAccessStep({
           </p>
         </div>
       ) : (
-        <KubernetesAccessInstallation manifest={manifest} error={error} onRetry={onRetry} />
+        <KubernetesAccessInstallation
+          manifest={manifest}
+          error={error}
+          onRetry={onRetry}
+          apiGroups={apiGroups}
+          onApiGroupsChange={onApiGroupsChange}
+        />
       )}
     </>
   );
@@ -77,11 +88,16 @@ function KubernetesAccessInstallation({
   manifest,
   error,
   onRetry,
+  apiGroups,
+  onApiGroupsChange,
 }: {
   manifest: string;
   error: string;
   onRetry: () => void;
+  apiGroups: string;
+  onApiGroupsChange: (value: string) => void;
 }) {
+  const apiGroupsId = useId();
   return (
     <>
       <p className="text-sm text-ink-muted">
@@ -89,6 +105,23 @@ function KubernetesAccessInstallation({
         service account with read-only workload, node, metric, event, and log access, but no Secret
         reads. Nothing is installed by the platform automatically.
       </p>
+      <div>
+        <label htmlFor={apiGroupsId} className="text-sm font-medium">
+          Custom resource API groups
+        </label>
+        <input
+          id={apiGroupsId}
+          aria-describedby={`${apiGroupsId}-help`}
+          value={apiGroups}
+          onChange={(event) => onApiGroupsChange(event.target.value)}
+          className="sre-field mt-1 min-w-0 w-full"
+        />
+        <p id={`${apiGroupsId}-help`} className="mt-1 text-xs text-ink-muted">
+          Optional, comma-separated, for example longhorn.io, postgresql.cnpg.io. Grants read-only
+          get and list on every resource in each group. A custom resource can hold sensitive values,
+          so list only the groups investigations need.
+        </p>
+      </div>
       {error ? (
         <div className="flex flex-wrap items-center gap-2 text-sm text-critical">
           <p role="alert">{error}</p>

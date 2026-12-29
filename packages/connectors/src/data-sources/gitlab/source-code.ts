@@ -178,7 +178,10 @@ export async function makeGitLabSourceCodeReader(
         },
       );
       if (response.status === 404) throw new SourceFileNotFoundError();
-      if (!response.ok) throw new Error(`gitlab api ${response.status}`);
+      if (!response.ok)
+        throw Object.assign(new Error(`gitlab api ${response.status}`), {
+          status: response.status,
+        });
       const text = await readBoundedText(response, MAX_SOURCE_BYTES);
       if (text.includes('\0')) throw new Error('gitlab connector: repository file is binary');
       return {

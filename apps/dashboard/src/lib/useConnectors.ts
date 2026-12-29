@@ -86,12 +86,13 @@ export async function saveKubernetesConnector(
 export async function fetchKubernetesManifest(
   apiBaseUrl: string,
   getCredentials: CredentialGetter,
-  params: { namespace: string; serviceAccount: string },
+  params: { namespace: string; serviceAccount: string; apiGroups?: string[] },
 ): Promise<string> {
   const query = new URLSearchParams({
     namespace: params.namespace,
     serviceAccount: params.serviceAccount,
   });
+  if (params.apiGroups?.length) query.set('apiGroups', params.apiGroups.join(','));
   const res = await authenticatedFetch(
     `${apiBaseUrl}/connectors/kubernetes/manifest?${query.toString()}`,
     getCredentials,

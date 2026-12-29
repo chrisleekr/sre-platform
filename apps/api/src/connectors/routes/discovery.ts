@@ -375,10 +375,11 @@ export function registerConnectorDiscoveryRoutes(
       return c.json({ error: 'manifest is only available for the kubernetes connector' }, 400);
     const namespace = c.req.query('namespace') ?? 'sre-triage';
     const serviceAccount = c.req.query('serviceAccount') ?? 'sre-triage-reader';
+    const apiGroups = (c.req.query('apiGroups') ?? '').split(',');
     try {
-      return c.text(kubernetesRbacManifest({ namespace, serviceAccount }));
+      return c.text(kubernetesRbacManifest({ namespace, serviceAccount, apiGroups }));
     } catch {
-      return c.json({ error: 'invalid namespace or service account name' }, 400);
+      return c.json({ error: 'invalid namespace, service account name or API group' }, 400);
     }
   });
 

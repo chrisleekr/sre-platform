@@ -192,7 +192,8 @@ export function makeGrafanaTools(
         if ([...u.searchParams.keys()].some((k) => k.toLowerCase() === 'decrypt'))
           throw new Error('grafana connector: the decrypt query parameter is not permitted');
         const res = await fetchImpl(url, gInit(c));
-        if (!res.ok) throw new Error(`grafana api ${res.status}`);
+        if (!res.ok)
+          throw Object.assign(new Error(`grafana api ${res.status}`), { status: res.status });
         return res.json();
       },
     }),

@@ -4,17 +4,17 @@ import { abortableFetch, expectCancelledInFlight } from '../../../__tests__/requ
 
 /** A general fake fetch for the tool tests: routes by URL, records calls, serves json or text. */
 function toolFetch(handler: (url: string) => { status?: number; json?: unknown; text?: string }) {
-  const calls: { url: string; auth?: string }[] = [];
+  const calls: { url: string; auth?: string; accept?: string }[] = [];
   const impl = (async (url: string, init?: { headers?: Record<string, string> }) => {
     const u = String(url);
-    calls.push({ url: u, auth: init?.headers?.Authorization });
+    calls.push({ url: u, auth: init?.headers?.Authorization, accept: init?.headers?.Accept });
     const r = handler(u);
     const status = r.status ?? 200;
     return {
       ok: status < 400,
       status,
       json: async () => r.json ?? {},
-      text: async () => r.text ?? '',
+      body: new Response(r.text ?? '').body,
     };
   }) as unknown as typeof fetch;
   return { impl, calls };
@@ -112,7 +112,48 @@ describe('makeKubernetesConnector tools()', () => {
     expect(calls.length).toBe(0);
   });
 
-  test('list_resources builds an apps/v1 URL with a default limit and keeps item env', async () => {
+  test('list_resources returns the default table columns with the namespace of each row', async () => {
+    const { impl, calls } = toolFetch(() => ({
+      json: {
+        kind: 'Table',
+        metadata: { continue: 'token', remainingItemCount: 4 },
+        columnDefinitions: [
+          { name: 'Name', priority: 0 },
+          { name: 'Status', priority: 0 },
+          { name: 'IP', priority: 1 },
+        ],
+        rows: [
+          { cells: ['api-1', 'Running', '10.0.0.1'], object: { metadata: { namespace: 'shop' } } },
+          { cells: ['node-1', 'Ready', null], object: { metadata: {} } },
+        ],
+      },
+    }));
+    const out = (await k8sTool('list_resources', cfg(), impl).run({
+      apiVersion: 'v1',
+      resource: 'pods',
+    })) as Record<string, unknown>;
+    expect(calls[0]!.accept).toBe('application/json;as=Table;g=meta.k8s.io;v=v1,application/json');
+    expect(Object.keys(out)).toEqual(['more', 'items']);
+    expect(out.more).toMatch(/^4 further items are not listed/);
+    expect(out.items).toEqual([
+      { Namespace: 'shop', Name: 'api-1', Status: 'Running' },
+      { Name: 'node-1', Status: 'Ready' },
+    ]);
+  });
+
+  test('list_resources says a selector list is incomplete when the count is unknown', async () => {
+    const { impl } = toolFetch(() => ({
+      json: { kind: 'Table', metadata: { continue: 'token' }, columnDefinitions: [], rows: [] },
+    }));
+    const out = (await k8sTool('list_resources', cfg(), impl).run({
+      apiVersion: 'v1',
+      resource: 'pods',
+      labelSelector: 'app=api',
+    })) as { more: string };
+    expect(out.more).toMatch(/^an unknown number of further items/);
+  });
+
+  test('list_resources keeps full objects from a server without table support', async () => {
     const { impl, calls } = toolFetch(() => ({
       json: {
         items: [
@@ -136,7 +177,27 @@ describe('makeKubernetesConnector tools()', () => {
     expect(out.items[0].spec.template.spec.containers[0].env[0].value).toBe('s');
   });
 
-  test('get_pod_logs reads raw text and bounds tailLines and limitBytes', async () => {
+  test('get_pod_logs keeps the newest 64KiB of a longer log', async () => {
+    const { impl } = toolFetch(() => ({ text: `oldest\n${'x'.repeat(70_000)}\nnewest` }));
+    const out = (await k8sTool('get_pod_logs', cfg(), impl).run({
+      namespace: 'checkout',
+      name: 'checkout-abc',
+    })) as { log: string };
+    expect(out.log).toHaveLength(65_536);
+    expect(out.log.endsWith('\nnewest')).toBe(true);
+  });
+
+  test('get_pod_logs caps the lines asked for', async () => {
+    const { impl, calls } = toolFetch(() => ({ text: 'log' }));
+    await k8sTool('get_pod_logs', cfg(), impl).run({
+      namespace: 'checkout',
+      name: 'checkout-abc',
+      tailLines: 1_000_000,
+    });
+    expect(calls[0]!.url).toContain('tailLines=2000');
+  });
+
+  test('get_pod_logs reads raw text and bounds tailLines', async () => {
     const { impl, calls } = toolFetch(() => ({ text: 'line1\nline2' }));
     const out = (await k8sTool('get_pod_logs', cfg(), impl).run({
       namespace: 'checkout',
@@ -144,7 +205,7 @@ describe('makeKubernetesConnector tools()', () => {
     })) as { log: string };
     expect(calls[0]!.url).toContain('/api/v1/namespaces/checkout/pods/checkout-abc/log?');
     expect(calls[0]!.url).toContain('tailLines=200');
-    expect(calls[0]!.url).toContain('limitBytes=65536');
+    expect(calls[0]!.url).not.toContain('limitBytes');
     expect(out.log).toBe('line1\nline2');
   });
 
@@ -194,9 +255,8 @@ describe('makeKubernetesConnector tools()', () => {
     expect(url).toContain('container=app');
     expect(url).toContain('previous=true');
     expect(url).toContain('sinceSeconds=300');
-    // The bounding defaults are still applied alongside the optional flags.
+    // The bounding default is still applied alongside the optional flags.
     expect(url).toContain('tailLines=200');
-    expect(url).toContain('limitBytes=65536');
   });
 
   test('a 403 on get_resource throws (dispatch maps it to a graceful error)', async () => {

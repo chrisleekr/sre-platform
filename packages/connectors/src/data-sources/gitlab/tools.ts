@@ -13,6 +13,7 @@ import {
   projectRef,
   type FetchLike,
 } from './client';
+import { catalogProject as catalogProjectIn, projectRelativePath } from './project-scope';
 
 /** Bind a Zod input schema to a typed run body, returning the erased ConnectorTool (mirror of k8s). */
 function gtool<S extends z.ZodType>(def: {
@@ -73,18 +74,7 @@ export function makeGitLabTools(
 
   if (config.settings.groupId != null || str(config.settings.groupPath)) {
     const projectSchema = z.string().min(1);
-    const catalogProject = async (requested: string): Promise<string> => {
-      const normalized = requested.trim().toLowerCase();
-      const matches = (await config.repositories?.search(requested, 50)) ?? [];
-      const exact = matches.find(
-        (candidate) =>
-          candidate.fullName.toLowerCase() === normalized ||
-          candidate.repositoryId === requested.trim(),
-      );
-      if (!exact)
-        throw new Error('gitlab connector: project is outside the synchronized group catalog');
-      return exact.fullName;
-    };
+    const catalogProject = (requested: string) => catalogProjectIn(config.repositories, requested);
     const projectGet = async (
       requested: string,
       suffix: string,
@@ -162,14 +152,19 @@ export function makeGitLabTools(
       gtool({
         name: 'api_get',
         description:
-          'GET a read-only REST endpoint beneath one synchronized project. The request cannot escape that project. Webhook paths are refused.',
+          'GET a read-only REST endpoint beneath one synchronized project. path is relative to the project, for example "jobs" or "pipelines/123/jobs". The request cannot escape that project. Webhook paths are refused.',
         inputSchema: z.object({
           project: projectSchema,
           path: z.string(),
           query: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
         }),
-        run: ({ project: requested, path, query }, call) =>
-          projectGet(requested, path, query, call?.signal),
+        run: async ({ project: requested, path, query }, call) =>
+          projectGet(
+            requested,
+            await projectRelativePath(config.repositories, requested, path),
+            query,
+            call?.signal,
+          ),
       }),
       gtool({
         name: 'list_commits',

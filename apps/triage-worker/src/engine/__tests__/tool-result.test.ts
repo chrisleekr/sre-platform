@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { encodeForModel } from '../toon';
-import { renderModelToolResult, toolResultMaxChars } from '../tool-result';
+import { cutForModel, renderModelToolResult, toolResultMaxChars } from '../tool-result';
 
 describe('renderModelToolResult', () => {
   test('keeps complete data unchanged when it fits', () => {
@@ -68,6 +68,7 @@ describe('renderModelToolResult', () => {
       'check the name and type, or record its absence under that name and type as evidence. Do not repeat this call unchanged',
     ],
     ['target_not_allowed', 'Do not repeat this call unchanged'],
+    ['invalid_request', 'correct the arguments or query and call again'],
     ['timeout', 'retry later or use another check'],
     ['rate_limited', 'retry later or use another check'],
     ['unreachable', 'retry later or use another check'],
@@ -92,6 +93,67 @@ describe('renderModelToolResult', () => {
     // An absent target is not a missing tool.
     if (failure === 'not_found') expect(result.content).not.toContain('missing_capability');
     expect(result).toMatchObject({ isError: true, receipt: { outcome: 'unavailable' } });
+  });
+
+  test('shows why a request was refused beside its class', () => {
+    const result = renderModelToolResult(
+      'prometheus_query',
+      {
+        available: false,
+        reason: 'error',
+        failure: 'invalid_request',
+        detail: 'vector cannot contain metrics with the same labelset',
+        evidenceId: '11111111-1111-4111-8111-111111111111',
+      },
+      600,
+    );
+    expect(result.content).toMatch(
+      /^error: invalid_request \(vector cannot contain metrics with the same labelset\)\. The source refused/,
+    );
+    expect(result).toMatchObject({ isError: true, receipt: { outcome: 'unavailable' } });
+  });
+});
+
+describe('what a cut result keeps', () => {
+  const evidenceId = '11111111-1111-4111-8111-111111111111';
+  const render = (tool: string, data: unknown) =>
+    renderModelToolResult(tool, { available: true, evidenceId, data }, 6_000);
+  const log = Array.from({ length: 2_000 }, (_, i) => `line ${i} "quoted"`).join('\n');
+
+  test.each([
+    ['kubernetes_abc_get_pod_logs', { log }],
+    ['argocd_abc_get_application_logs', { log }],
+    ['gitlab_abc_get_job_trace', { text: log, truncated: true }],
+    ['github_abc_get_job_logs', log],
+  ])('%s keeps the newest lines', (tool, data) => {
+    const { content, receipt } = render(tool, data);
+    expect(receipt.outcome).toBe('partial');
+    expect(content.length).toBeLessThanOrEqual(6_000);
+    expect(content.length).toBeGreaterThan(5_900);
+    expect(content).toContain('line 1999');
+    expect(content).not.toContain('line 0 ');
+    expect(content).toMatch(/\[\d+ characters cut\]/);
+  });
+
+  test('search_runbooks shows every hit, and short ones whole', () => {
+    const hit = (title: string, size: number) => ({
+      title,
+      content: `${title} ${'x'.repeat(size)}`,
+    });
+    const { content } = render('search_runbooks', [
+      hit('A', 80_000),
+      hit('B', 300),
+      hit('C', 9_000),
+    ]);
+    expect(content.length).toBeLessThanOrEqual(6_000);
+    expect(content).toContain(`B ${'x'.repeat(300)}`);
+    for (const title of ['A', 'C']) expect(content).toContain(`${title} ${'x'.repeat(2_000)}`);
+  });
+
+  test('other results, and hits too many to share the space, keep the start', () => {
+    const rows = Array.from({ length: 2_000 }, (_, i) => ({ title: `row-${i}`, content: 'c' }));
+    for (const tool of ['list_resources', 'search_runbooks'])
+      expect(cutForModel(tool, rows, 600)).toBe(encodeForModel(rows).slice(0, 600));
   });
 });
 

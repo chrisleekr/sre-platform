@@ -1,3 +1,5 @@
+import { useCallback, useRef, useState } from 'react';
+import { requestErrorMessage } from '../lib/request-error';
 import type { KubernetesSettings, KubernetesTestResult } from '../lib/connectors';
 
 export const INSTALL_NAMESPACE = 'sre-triage';
@@ -11,7 +13,11 @@ export interface KubernetesConnectWizardProps {
   initialName?: string;
   initialSettings?: Partial<KubernetesSettings>;
   credentialConfigured?: boolean;
-  onFetchManifest: (args: { namespace: string; serviceAccount: string }) => Promise<string>;
+  onFetchManifest: (args: {
+    namespace: string;
+    serviceAccount: string;
+    apiGroups?: string[];
+  }) => Promise<string>;
   onSave: (body: {
     id?: string;
     name: string;
@@ -22,6 +28,57 @@ export interface KubernetesConnectWizardProps {
   onRunTest: (id: string) => Promise<KubernetesTestResult>;
   returnFocusTo?: HTMLElement | null;
   onClose: () => void;
+}
+
+function parseApiGroups(raw: string): string[] {
+  return raw
+    .split(',')
+    .map((group) => group.trim())
+    .filter(Boolean);
+}
+
+export function useRbacManifest(
+  onFetchManifest: KubernetesConnectWizardProps['onFetchManifest'],
+  namespace: string,
+  serviceAccount: string,
+) {
+  const [manifest, setManifest] = useState('');
+  const [manifestError, setManifestError] = useState('');
+  const [apiGroups, setApiGroups] = useState('');
+  const latestRequest = useRef(0);
+
+  const loadManifest = useCallback(
+    (rawApiGroups: string = apiGroups): void => {
+      // A slow earlier response must not replace the manifest for the current field value.
+      const request = ++latestRequest.current;
+      const groups = parseApiGroups(rawApiGroups);
+      setManifest('');
+      setManifestError('');
+      void onFetchManifest({
+        namespace,
+        serviceAccount,
+        ...(groups.length ? { apiGroups: groups } : {}),
+      }).then(
+        (next) => {
+          if (request === latestRequest.current) setManifest(next);
+        },
+        (cause) => {
+          if (request === latestRequest.current)
+            setManifestError(
+              requestErrorMessage(cause, 'Failed to load the RBAC install command.'),
+            );
+        },
+      );
+    },
+    [apiGroups, namespace, onFetchManifest, serviceAccount],
+  );
+
+  const changeApiGroups = (value: string): void => {
+    setApiGroups(value);
+    loadManifest(value);
+  };
+
+  return { manifest, manifestError, apiGroups, loadManifest, changeApiGroups };
 }
 
 export function isPrivateApiUrl(raw: string): boolean {

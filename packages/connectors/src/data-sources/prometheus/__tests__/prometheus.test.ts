@@ -290,6 +290,33 @@ describe('query_range', () => {
     expect(calls[0]!.form?.get('step')).toBe('60');
   });
 
+  test('reports why Prometheus refused a query, so the investigator can correct it', async () => {
+    const refused = fakeFetch(() => ({
+      ok: false,
+      status: 422,
+      json: {
+        status: 'error',
+        errorType: 'execution',
+        error: 'vector cannot contain metrics with the same labelset',
+      },
+    }));
+    await expect(
+      toolNamed(conn(refused.impl), 'query_range').run({ query: 'rate({__name__=~"a|b"}[5m])' }),
+    ).rejects.toMatchObject({
+      status: 422,
+      rejection: 'vector cannot contain metrics with the same labelset',
+    });
+  });
+
+  test('keeps the response text of a non-query failure away from the investigator', async () => {
+    const denied = fakeFetch(() => ({ ok: false, status: 403, json: { error: 'token=LEAKED' } }));
+    const error = await toolNamed(conn(denied.impl), 'query')
+      .run({ query: 'up' })
+      .catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ status: 403 });
+    expect(error).not.toHaveProperty('rejection');
+  });
+
   test('rejects a range too wide for the step (>11000 points)', async () => {
     const c = conn(fakeFetch().impl);
     await expect(
