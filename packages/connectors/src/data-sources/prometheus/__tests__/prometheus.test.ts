@@ -290,11 +290,55 @@ describe('query_range', () => {
     expect(calls[0]!.form?.get('step')).toBe('60');
   });
 
+  test('reports why Prometheus refused a query, so the investigator can correct it', async () => {
+    const refused = fakeFetch(() => ({
+      ok: false,
+      status: 422,
+      json: {
+        status: 'error',
+        errorType: 'execution',
+        error: 'vector cannot contain metrics with the same labelset',
+      },
+    }));
+    await expect(
+      toolNamed(conn(refused.impl), 'query_range').run({ query: 'rate({__name__=~"a|b"}[5m])' }),
+    ).rejects.toMatchObject({
+      status: 422,
+      rejection: 'vector cannot contain metrics with the same labelset',
+    });
+  });
+
+  test('keeps the response text of a non-query failure away from the investigator', async () => {
+    const denied = fakeFetch(() => ({ ok: false, status: 403, json: { error: 'token=LEAKED' } }));
+    const error = await toolNamed(conn(denied.impl), 'query')
+      .run({ query: 'up' })
+      .catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ status: 403 });
+    expect(error).not.toHaveProperty('rejection');
+  });
+
   test('rejects a range too wide for the step (>11000 points)', async () => {
     const c = conn(fakeFetch().impl);
     await expect(
       toolNamed(c, 'query_range').run({ query: 'up', start: 'now-100h', end: 'now', step: '1s' }),
     ).rejects.toThrow(/range too wide for step/);
+  });
+
+  test.each([
+    [{ step: '1h30m' }, /unparseable step '1h30m' \(use seconds/],
+    [{ step: '0' }, /step must be positive/],
+    [{ start: 'yesterday' }, /unparseable time 'yesterday' \(use ISO 8601/],
+  ])('says how to correct %j before sending it', async (input, rejection) => {
+    const { impl, calls } = fakeFetch();
+    await expect(
+      toolNamed(conn(impl), 'query_range').run({
+        query: 'up',
+        start: 'now-1h',
+        end: 'now',
+        ...input,
+      }),
+    ).rejects.toMatchObject({ status: 400, rejection: expect.stringMatching(rejection) });
+    expect(calls).toHaveLength(0);
   });
 
   test('rejects a non-positive step', async () => {

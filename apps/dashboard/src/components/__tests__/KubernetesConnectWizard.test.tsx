@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { KubernetesConnectWizard } from '../KubernetesConnectWizard';
 import type { KubernetesTestResult } from '../../lib/connectors';
 import { installDialogMethods } from '../../test/dialog';
@@ -39,7 +39,11 @@ function renderWizard(over?: {
     caConfigured?: boolean;
   };
   credentialConfigured?: boolean;
-  onFetchManifest?: (args: { namespace: string; serviceAccount: string }) => Promise<string>;
+  onFetchManifest?: (args: {
+    namespace: string;
+    serviceAccount: string;
+    apiGroups?: string[];
+  }) => Promise<string>;
   onSave?: () => Promise<{ connectorId: string }>;
   onRunTest?: () => Promise<KubernetesTestResult>;
   onClose?: () => void;
@@ -298,6 +302,69 @@ describe('KubernetesConnectWizard', () => {
       namespace: expect.stringMatching(/^sre-triage-[0-9a-f]{8}$/),
       serviceAccount: expect.stringMatching(/^sre-triage-reader-[0-9a-f]{8}$/),
     });
+  });
+
+  test('refetches with the typed API groups and ignores a slower earlier response', async () => {
+    const resolvers: ((manifest: string) => void)[] = [];
+    const onFetchManifest = vi.fn(
+      (_args: { namespace: string; serviceAccount: string; apiGroups?: string[] }) =>
+        new Promise<string>((resolve) => resolvers.push(resolve)),
+    );
+    renderWizard({ onFetchManifest });
+    fireEvent.change(screen.getByLabelText(/api server url/i), {
+      target: { value: 'https://k8s.example.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^continue$/i }));
+    fireEvent.click(screen.getByRole('radio', { name: /Create dedicated access/ }));
+    expect(onFetchManifest.mock.calls[0]![0]).not.toHaveProperty('apiGroups');
+
+    const field = screen.getByRole('textbox', { name: 'Custom resource API groups' });
+    fireEvent.change(field, { target: { value: ' longhorn.io, postgresql.cnpg.io, ' } });
+    await waitFor(() => expect(onFetchManifest).toHaveBeenCalledTimes(2));
+    expect(onFetchManifest.mock.lastCall![0].apiGroups).toEqual([
+      'longhorn.io',
+      'postgresql.cnpg.io',
+    ]);
+
+    await act(async () => resolvers[1]!('kind: Newer'));
+    await act(async () => resolvers[0]!('kind: Older'));
+    expect(screen.getAllByText(/kind: Newer/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/kind: Older/)).toBeNull();
+  });
+
+  test('drops the old manifest at once and makes one request for several quick changes', async () => {
+    const { onFetchManifest } = renderWizard();
+    await driveToStep(2);
+
+    const field = screen.getByRole('textbox', { name: 'Custom resource API groups' });
+    fireEvent.change(field, { target: { value: 'longhorn' } });
+    expect(screen.queryByText(/kind: Namespace/)).toBeNull();
+    fireEvent.change(field, { target: { value: 'longhorn.i' } });
+    fireEvent.change(field, { target: { value: 'longhorn.io' } });
+    await screen.findByText(/kubectl apply -f -/i);
+
+    expect(onFetchManifest).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(onFetchManifest).mock.lastCall![0].apiGroups).toEqual(['longhorn.io']);
+  });
+
+  test('keeps the API groups field and its value when the manifest is rejected', async () => {
+    const onFetchManifest = vi.fn(async (args: { apiGroups?: string[] }) => {
+      if (args.apiGroups) throw new Error('rejected');
+      return 'kind: Namespace';
+    });
+    renderWizard({ onFetchManifest });
+    fireEvent.change(screen.getByLabelText(/api server url/i), {
+      target: { value: 'https://k8s.example.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^continue$/i }));
+    fireEvent.click(screen.getByRole('radio', { name: /Create dedicated access/ }));
+    const field = screen.getByRole<HTMLInputElement>('textbox', {
+      name: 'Custom resource API groups',
+    });
+    fireEvent.change(field, { target: { value: '*' } });
+    expect(await screen.findByText(/failed to load the RBAC install command/i)).toBeDefined();
+    expect(field.isConnected).toBe(true);
+    expect(field.value).toBe('*');
   });
 
   test('announces and skeletons the install command while the manifest is pending', async () => {

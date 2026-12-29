@@ -95,6 +95,30 @@ describe('get_job_logs — redirect handling', () => {
     await expect(t.run({ job_id: 1 })).rejects.toThrow(/github api 500/);
   });
 
+  it('classes a refused logs request by its rate-limit headers and hidden targets', async () => {
+    const failureOf = async (reply: Reply) => {
+      const { fetchImpl } = makeFetch(
+        withMint((url) => (url.endsWith('/logs') ? reply : { status: 404 })),
+      );
+      const t = makeGitHubConnector(cfg(), fetchImpl, publicLookup)
+        .tools()
+        .find((t) => t.name === 'get_job_logs')!;
+      return t.run({ job_id: 1 }).catch((error: unknown) => error);
+    };
+
+    expect(await failureOf({ status: 403, retryAfter: 60 })).toMatchObject({
+      status: 403,
+      failureCategory: 'rate_limited',
+    });
+    const denied = await failureOf({ status: 403 });
+    expect(denied).toMatchObject({ status: 403 });
+    expect(denied).not.toHaveProperty('failureCategory');
+    expect(await failureOf({ status: 404 })).toMatchObject({
+      status: 404,
+      failureCategory: 'permission_denied',
+    });
+  });
+
   it('surfaces a non-ok blob fetch', async () => {
     const { fetchImpl } = makeFetch(logsRoutes('https://blob.example.com/x', { status: 500 }));
     const t = makeGitHubConnector(cfg(), fetchImpl, publicLookup)

@@ -3,6 +3,7 @@ import { assertSafeHttpOrHttpsUrl, type HostLookup } from '../../ssrf';
 import { resolveTimeMs } from '../../time';
 import { obj, str } from '../../values';
 import { boundedSignal } from '../../request-signal';
+import { requestRejected } from '../../request-rejection';
 import { resolveAuth, type PromAuth, type PromFetchInit } from './auth';
 
 /** Injectable so the REST calls are unit-testable without the network. */
@@ -51,8 +52,9 @@ export function parseStepSeconds(step: string | number): number {
       Number(m[1]) *
       { s: 1, m: 60, h: 3_600, d: 86_400, w: 604_800 }[m[2] as 's' | 'm' | 'h' | 'd' | 'w']
     );
-  throw new Error(
-    `prometheus connector: unparseable step '${step}' (use seconds or e.g. 15s, 1m, 1h)`,
+  throw requestRejected(
+    `prometheus connector: unparseable step '${step}'`,
+    `unparseable step '${step}' (use seconds or e.g. 15s, 1m, 1h)`,
   );
 }
 
@@ -65,7 +67,8 @@ export function resolveStepSeconds(
     return Math.max(MIN_STEP_S, Math.ceil(rangeSeconds / DEFAULT_POINTS));
   const seconds = parseStepSeconds(step);
   // A non-positive (or NaN) step yields Infinity points; reject precisely (Prometheus refuses it too).
-  if (!(seconds > 0)) throw new Error('prometheus connector: step must be positive');
+  if (!(seconds > 0))
+    throw requestRejected('prometheus connector: step must be positive', 'step must be positive');
   return seconds;
 }
 
@@ -161,6 +164,21 @@ export async function connect(
   return { base, auth, serverTls: buildServerTls(config.settings) };
 }
 
+/**
+ * The error for a failed response, with its status so the failure is classified. A 400 or 422 means
+ * Prometheus refused the query or parameters, and its error envelope says why (a parse error, a
+ * duplicate labelset), which is what the investigator needs to correct the query. Other statuses
+ * carry no text: an auth proxy's 401 or 403 body is not about the query.
+ */
+async function apiError(res: Response): Promise<Error> {
+  const message = `prometheus api ${res.status}`;
+  if (res.status === 400 || res.status === 422) {
+    const reason = str(obj(await res.json().catch(() => null)).error);
+    if (reason) return requestRejected(message, reason, res.status);
+  }
+  return Object.assign(new Error(message), { status: res.status });
+}
+
 /** GET a Prometheus endpoint. The credential rides a header/tls (never the URL); 8s timeout; no redirects. */
 export async function pget(
   fetchImpl: FetchLike,
@@ -175,8 +193,7 @@ export async function pget(
     tls: client.serverTls,
   });
   const res = await fetchImpl(url, init);
-  if (!res.ok)
-    throw Object.assign(new Error(`prometheus api ${res.status}`), { status: res.status });
+  if (!res.ok) throw await apiError(res);
   return res.json();
 }
 
@@ -201,7 +218,7 @@ export async function ppost(
     tls: client.serverTls,
   });
   const res = await fetchImpl(`${client.base}${path}`, init);
-  if (!res.ok) throw new Error(`prometheus api ${res.status}`);
+  if (!res.ok) throw await apiError(res);
   return res.json();
 }
 

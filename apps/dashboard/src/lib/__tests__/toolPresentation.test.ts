@@ -34,6 +34,7 @@ describe('evidenceOutcomeLabel', () => {
     expect(label('rate_limited')).toBe('Check failed: rate limited');
     expect(label('unreachable')).toBe('Check failed: source unreachable');
     expect(label('target_not_allowed')).toBe('Check failed: target not allowed');
+    expect(label('invalid_request')).toBe('Check failed: request refused');
     expect(label('provider_error')).toBe('Check failed: provider error');
   });
 
@@ -66,6 +67,9 @@ describe('evidenceOutcomeLabel', () => {
     );
     expect(evidenceFailureDetail('target_not_allowed')).toBe(
       'The platform does not allow reading this target, so nothing was read.',
+    );
+    expect(evidenceFailureDetail('invalid_request')).toBe(
+      'The source refused the request as it was written, so nothing was read.',
     );
     expect(evidenceFailureDetail('provider_error')).toBe(
       'The source returned an error, so nothing was read.',

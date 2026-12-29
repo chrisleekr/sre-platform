@@ -2,8 +2,8 @@
 
 | Tool | What it does |
 | --- | --- |
-| `query` | Evaluate an instant PromQL query at a single time (current value / snapshot). query is PromQL (e.g. "up", "rate(http_requests_total[5m])"). Optional time (ISO 8601 or relative like now-5m; defaults to now). Anchor time to the incident onset, not the current time. |
-| `query_range` | Evaluate a PromQL query over a time range (a series). query is PromQL; start/end are ISO 8601 or relative (now-1h); step is a resolution like "15s"/"1m" (defaults to ~250 points across the window). Anchor start/end to the incident onset. Returns a matrix of series. |
+| `query` | Evaluate an instant PromQL query at a single time (current value / snapshot). query is PromQL (e.g. "up", "rate(http_requests_total[5m])"). Optional time (ISO 8601 or relative like now-5m; defaults to now). Anchor time to the incident onset, not the current time. Functions and arithmetic drop the metric name, so applying them to a selector that matches several metric names (such as {__name__=~"a\|b"}) fails with a duplicate labelset error; query one metric name per call. |
+| `query_range` | Evaluate a PromQL query over a time range (a series). query is PromQL; start/end are ISO 8601 or relative (now-1h); step is a resolution like "15s"/"1m" (defaults to ~250 points across the window). Anchor start/end to the incident onset. Returns a matrix of series. Functions and arithmetic drop the metric name, so applying them to a selector that matches several metric names (such as {__name__=~"a\|b"}) fails with a duplicate labelset error; query one metric name per call. |
 | `series` | Find series matching label matchers. match is one or more selectors (e.g. ["up", "{job=\"api\"}"]). Optional start/end (ISO 8601 or relative). Use to discover what series exist. |
 | `labels` | List label names, optionally constrained by match selectors and a time range. Use to discover the label schema (e.g. what dimensions exist). |
 | `label_values` | List the values of one label name (e.g. name="job" → all job values). Optionally constrained by match selectors. |

@@ -11,6 +11,7 @@ import {
   apiBase,
   apiFetch,
   buildApiUrl,
+  gitLabApiError,
   readBoundedText,
   type FetchLike,
 } from './client';
@@ -178,7 +179,7 @@ export async function makeGitLabSourceCodeReader(
         },
       );
       if (response.status === 404) throw new SourceFileNotFoundError();
-      if (!response.ok) throw new Error(`gitlab api ${response.status}`);
+      if (!response.ok) throw gitLabApiError(response.status);
       const text = await readBoundedText(response, MAX_SOURCE_BYTES);
       if (text.includes('\0')) throw new Error('gitlab connector: repository file is binary');
       return {

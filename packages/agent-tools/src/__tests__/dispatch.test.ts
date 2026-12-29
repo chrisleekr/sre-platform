@@ -419,6 +419,8 @@ describe('tool failure classes', () => {
     ['K8sApiError 404', failing({ status: 404 }), 'not_found'],
     ['K8sApiError 429', failing({ status: 429 }), 'rate_limited'],
     ['K8sApiError 500', failing({ status: 500 }), 'provider_error'],
+    ['a refused query 422', failing({ status: 422 }), 'invalid_request'],
+    ['a refused request 400', failing({ status: 400 }), 'invalid_request'],
     [
       'GitHubApiError quota 403',
       failing({ failureCategory: 'rate_limited', status: 403 }),
@@ -479,5 +481,40 @@ describe('tool failure classes', () => {
       output: { failure: 'permission_denied' },
     });
     expect(JSON.stringify([result, audit.records])).not.toMatch(/LEAKED|upstream said/);
+  });
+
+  it('returns and audits why a request was refused, bounded, without the provider message', async () => {
+    const audit = makeInMemoryAuditSink();
+    const ctx = makeContext({ resolve: tenantConnectors({}), audit });
+    const refused = (rejection: unknown): ToolDefinition<Record<string, never>, never> => ({
+      name: 'prometheus_query',
+      description: 'refused query',
+      inputSchema: z.object({}).strict() as z.ZodType<Record<string, never>>,
+      handler: async () => {
+        throw failing({ status: 422, rejection });
+      },
+    });
+
+    const result = await runTool(refused('parse error:\n unclosed left parenthesis'), ctx, {});
+
+    expect(result).toEqual({
+      available: false,
+      reason: 'error',
+      failure: 'invalid_request',
+      detail: 'parse error: unclosed left parenthesis',
+      evidenceId: expect.any(String),
+    });
+    expect(audit.records[0]!.output).toEqual({
+      failure: 'invalid_request',
+      detail: 'parse error: unclosed left parenthesis',
+    });
+    expect(JSON.stringify([result, audit.records])).not.toMatch(/LEAKED|upstream said/);
+
+    const long = await runTool(refused('x'.repeat(5_000)), ctx, {});
+    expect(long).toMatchObject({ detail: 'x'.repeat(300) });
+    const split = await runTool(refused('x'.repeat(299) + '😀'), ctx, {});
+    expect(split).toMatchObject({ detail: 'x'.repeat(299) });
+    // Only a string is a reason; anything else is dropped.
+    expect(await runTool(refused({ token: 'LEAKED' }), ctx, {})).not.toHaveProperty('detail');
   });
 });

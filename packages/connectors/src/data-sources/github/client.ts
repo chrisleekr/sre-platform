@@ -147,6 +147,16 @@ export function nextPageUrl(link: string | null): string | null {
   return next.toString();
 }
 
+/** A secondary rate limit is a 403 with quota left, often carrying only retry-after. */
+export function isRateLimited(response: Response): boolean {
+  const remaining = response.headers.get('x-ratelimit-remaining');
+  return (
+    response.status === 429 ||
+    (response.status === 403 &&
+      (response.headers.has('retry-after') || (remaining !== null && Number(remaining) === 0)))
+  );
+}
+
 export async function boundedPage(
   fetchImpl: FetchLike,
   url: string,
@@ -167,20 +177,14 @@ export async function boundedPage(
     throw new GitHubApiError('github api did not respond', 'unreachable');
   }
   if (!response.ok) {
-    const remainingHeader = response.headers.get('x-ratelimit-remaining');
     const rateLimit = rateLimitEvidence(response.headers);
-    // A secondary rate limit is a 403 with quota left, often carrying only retry-after.
-    const failureCategory =
-      response.status === 429 ||
-      (response.status === 403 &&
-        (response.headers.has('retry-after') ||
-          (remainingHeader !== null && Number(remainingHeader) === 0)))
-        ? 'rate_limited'
-        : response.status === 401 || response.status === 403 || response.status === 404
-          ? 'permission_denied'
-          : response.status >= 500
-            ? 'provider_unavailable'
-            : 'provider';
+    const failureCategory = isRateLimited(response)
+      ? 'rate_limited'
+      : response.status === 401 || response.status === 403 || response.status === 404
+        ? 'permission_denied'
+        : response.status >= 500
+          ? 'provider_unavailable'
+          : 'provider';
     throw new GitHubApiError(
       `github api ${response.status}`,
       failureCategory,

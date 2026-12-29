@@ -38,6 +38,7 @@ export function makeInvestigatorMcpServer(
               evidenceId: result.evidenceId,
               reason: result.reason,
               failure: result.failure,
+              ...(result.detail ? { detail: result.detail } : {}),
             };
         return {
           content: [{ type: 'text' as const, text: JSON.stringify(payload) }],

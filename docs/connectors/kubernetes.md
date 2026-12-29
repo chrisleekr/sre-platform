@@ -67,6 +67,8 @@ Generated resources carry this connection's short access ID. Reapplying the same
 those exact resources; starting a separate connection generates different names. Never uninstall
 resources still used by another connection or application.
 
+An installation made before the storage reads were added does not gain them on upgrade. Manage the existing connection, choose **Create dedicated access**, and apply the newly generated command.
+
 ### 3. Credentials
 
 For existing access, paste the service account token and cluster CA if required. Use a read-only
@@ -229,6 +231,12 @@ Every path segment the engine controls is charset-validated before any request i
 crafted value like `../secrets/x` is rejected before a fetch. Requests carry the token in a header
 and never in the address, pin your CA, time out after eight seconds, and refuse redirects.
 
+## Size of results
+
+A resource list returns the columns `kubectl get` prints, plus the namespace, instead of full objects. A server without table support returns full objects. When the list stops at its limit, the result says how many items are missing, or that the number is unknown. Reading one resource still returns the whole object.
+
+Pod logs keep the newest 64 KiB. When the investigator's view of a log is shortened further, it keeps the newest lines. A container that has no log, for example because its image cannot be pulled, is reported with that reason instead of as a failed check.
+
 ## Secrets in results
 
 Your cluster's own permissions are the main control. The manifest binds the built-in `view` role,
@@ -236,10 +244,13 @@ which excludes secrets, plus a narrow supplement for the read-only kinds triage 
 manifest's token cannot read secrets, and the connector refuses Secret reads even if a broader token
 is supplied.
 
+The supplement also grants get and list on persistent volumes, storage classes, volume attachments, CSI nodes and CSI drivers, which hold no secret data. Custom-resource API groups are opt-in: list them in the wizard's **Create dedicated access** step and the manifest grants get and list on every resource in each listed group. A custom resource can hold sensitive values, so list only the groups investigations need. Groups are not saved, so enter every group you want to keep each time: applying a manifest without a group removes that group's earlier grant.
+
 The platform does not redact results. Config map data and inline container environment values are
 returned as the API server sends them and reach the model provider, the evidence store, and Slack.
 Keep credentials out of config maps and inline environment values, or do not grant the token read
-access to them. Only bulky `managedFields` and last-applied annotations are dropped, to save space.
+access to them. When a single resource is read, only bulky `managedFields` and last-applied annotations are
+dropped, to save space.
 
 ## After it is connected
 

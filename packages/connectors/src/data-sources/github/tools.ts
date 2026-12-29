@@ -12,6 +12,7 @@ import {
   MAX_LOG_CHARS,
   clampPerPage,
   ghHeaders,
+  isRateLimited,
   parseRepo,
   resolveRepo,
   type FetchLike,
@@ -56,7 +57,15 @@ async function fetchJobLogs(
       throw new Error('github connector: runtime did not expose the job-logs redirect Location');
     // GitHub documents a 302; tolerate a direct 200 body, but fail loudly on anything else.
     if (res.ok) return clampTail(await res.text(), MAX_LOG_CHARS);
-    throw new Error(`github api ${res.status}`);
+    throw Object.assign(new Error(`github api ${res.status}`), {
+      status: res.status,
+      // GitHub reports a rate limit as 403, and answers 404 for what the token cannot see.
+      ...(isRateLimited(res)
+        ? { failureCategory: 'rate_limited' }
+        : res.status === 404
+          ? { failureCategory: 'permission_denied' }
+          : {}),
+    });
   }
   const location = res.headers.get('location');
   if (!location) throw new Error('github connector: job logs redirect had no Location');

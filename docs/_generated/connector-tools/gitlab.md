@@ -21,7 +21,7 @@
 | `resolve_projects` | Resolve projects associated with an incident service from confirmed topology, Argo CD sources, and exact catalog matches. |
 | `search_projects` | Search the synchronized group-wide catalog by project ID or path. An empty query or standalone * lists a bounded scoped inventory; no match does not mean the provider lacks a capability. |
 | `list_recent_events` | List synchronized push, merge-request, pipeline, job, deployment, and release evidence for selected projects since an ISO timestamp. |
-| `api_get` | GET a read-only REST endpoint beneath one synchronized project. The request cannot escape that project. Webhook paths are refused. |
+| `api_get` | GET a read-only REST endpoint beneath one synchronized project. path is relative to the project, for example "jobs" or "pipelines/123/jobs". The request cannot escape that project. Webhook paths are refused. |
 | `list_commits` | List recent commits in one synchronized project. |
 | `get_commit` | Get one commit with its parent revisions, changed files, and diff metadata. |
 | `compare_commits` | Compare two revisions in one synchronized project to find commits and files changed between them. A large comparison returns collapsed or missing diffs; to check one file, call get_file at each revision instead. |

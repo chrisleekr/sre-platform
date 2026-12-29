@@ -2,6 +2,8 @@ import type { ConnectorConfig } from '../../registry';
 import { assertSafeHttpsUrl, dnsLookup, type HostLookup } from '../../ssrf';
 import type { NormalizedSnapshot, RuntimeArtifact } from '../../types';
 import { obj, str } from '../../values';
+import { readStreamingTail } from '../../shared/streaming-tail';
+import { trimObject } from '../../shared/kubernetes/trim';
 import { normalizeInfrastructureObservation } from '../../subject-observations';
 import { boundedSignal } from '../../request-signal';
 
@@ -10,9 +12,13 @@ type FetchLike = typeof fetch;
 /**
  * A non-2xx API-server response. Carries the status so callers can branch (e.g. a metrics 404 means
  * metrics-server is not installed, not a failure) while keeping the `k8s api <status>` message.
+ * `reason` is the server's own text, so match it against known wording before showing it.
  */
 export class K8sApiError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    readonly reason?: string,
+  ) {
     super(`k8s api ${status}`);
     this.name = 'K8sApiError';
   }
@@ -25,6 +31,8 @@ export class K8sApiError extends Error {
 interface K8sFetchInit extends RequestInit {
   tls?: { ca?: string; rejectUnauthorized?: boolean };
 }
+
+const MAX_LOG_BYTES = 64 * 1024;
 
 const PRESSURE_TYPES: ReadonlySet<string> = new Set([
   'MemoryPressure',
@@ -293,11 +301,22 @@ async function validateApiBase(
   return apiUrl.slice(0, end);
 }
 
+/** The `message` of a Kubernetes Status body, or undefined when the body is not one. */
+async function statusMessage(res: Response): Promise<string | undefined> {
+  const { text } = await readStreamingTail(res, MAX_LOG_BYTES);
+  try {
+    return str(obj(JSON.parse(text)).message)?.trim();
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * A bearer-authenticated client confined to the tenant's cluster API. Three read shapes share the
  * same init (Authorization header, pinned TLS, 8s timeout, redirect:error):
  * - `kjson` parses JSON and throws `K8sApiError` on non-2xx (the strict path);
- * - `ktext` returns the raw body (pod logs) with the same throw-on-error guard;
+ * - `ktext` returns the last 64KiB of the raw body (pod logs) with the same throw-on-error guard,
+ *   plus the server's reason on a 400;
  * - `kstat` returns the status code without throwing (the probe path, which must distinguish
  *   200/401/403/404); a network/timeout error still rejects.
  * Shared by `fetchTriageContext`, `snapshot`, the generic tools, and `probeKubernetes`. `signal` is
@@ -309,7 +328,7 @@ export async function k8sClient(
   lookup: HostLookup = dnsLookup,
   signal?: AbortSignal,
 ): Promise<{
-  kjson: (path: string) => Promise<unknown>;
+  kjson: (path: string, accept?: string) => Promise<unknown>;
   ktext: (path: string) => Promise<string>;
   kstat: (path: string) => Promise<number>;
 }> {
@@ -318,10 +337,10 @@ export async function k8sClient(
   const base = await validateApiBase(config.settings, lookup);
   const tls = buildTls(config.settings);
 
-  const doFetch = (path: string): Promise<Response> => {
+  const doFetch = (path: string, accept?: string): Promise<Response> => {
     const init: K8sFetchInit = {
       // Token rides the Authorization header, never the URL, so it cannot leak via error text.
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${token}`, ...(accept ? { Accept: accept } : {}) },
       tls,
       // fetch has no default timeout; bound the request so a dead API server cannot hang the
       // engine loop and worker slot (CWE-400).
@@ -333,15 +352,19 @@ export async function k8sClient(
   };
 
   return {
-    kjson: async (path) => {
-      const res = await doFetch(path);
+    kjson: async (path, accept) => {
+      const res = await doFetch(path, accept);
       if (!res.ok) throw new K8sApiError(res.status);
       return res.json();
     },
     ktext: async (path) => {
       const res = await doFetch(path);
-      if (!res.ok) throw new K8sApiError(res.status);
-      return res.text();
+      if (!res.ok)
+        throw new K8sApiError(
+          res.status,
+          res.status === 400 ? await statusMessage(res) : undefined,
+        );
+      return (await readStreamingTail(res, MAX_LOG_BYTES)).text;
     },
     // No throw on a non-2xx: the probe reads the status to classify reachability and authorization.
     kstat: async (path) => (await doFetch(path)).status,
@@ -352,6 +375,30 @@ export async function k8sClient(
 export function itemsOf(v: unknown): unknown[] {
   const items = (v as { items?: unknown }).items;
   return Array.isArray(items) ? items : [];
+}
+
+/** Asks for the columns `kubectl get` prints, or full objects from a server without table support. */
+export const TABLE_ACCEPT = 'application/json;as=Table;g=meta.k8s.io;v=v1,application/json';
+
+/** Rows of a Table response keyed by its default columns, or the trimmed objects when it is not one. */
+export function listRows(v: unknown): unknown[] {
+  const table = obj(v);
+  if (table.kind !== 'Table') return itemsOf(v).map(trimObject);
+  const columns = (Array.isArray(table.columnDefinitions) ? table.columnDefinitions : []).map(obj);
+  return (Array.isArray(table.rows) ? table.rows : []).map((raw) => {
+    const row = obj(raw);
+    const cells = Array.isArray(row.cells) ? row.cells : [];
+    const namespace = str(obj(obj(row.object).metadata).namespace);
+    return {
+      ...Object.fromEntries(
+        columns.flatMap((column, i) =>
+          column.priority === 0 ? [[String(column.name), cells[i] ?? null]] : [],
+        ),
+      ),
+      // A name alone does not identify a namespaced object, and a printer column may reuse this key.
+      ...(namespace ? { Namespace: namespace } : {}),
+    };
+  });
 }
 
 /** One pod's polled health as a NormalizedSnapshot: numeric signals in `metrics`, detail in `metadata`. */

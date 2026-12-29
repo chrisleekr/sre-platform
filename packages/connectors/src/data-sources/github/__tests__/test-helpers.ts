@@ -47,6 +47,7 @@ export interface Reply {
   location?: string;
   link?: string;
   rateRemaining?: number;
+  retryAfter?: number;
   rateReset?: number;
 }
 
@@ -81,6 +82,7 @@ export function makeFetch(handler: (url: string, init: RequestInit) => Reply): {
     const r = handler(url, init);
     const h = new Headers();
     if (r.location) h.set('location', r.location);
+    if (r.retryAfter !== undefined) h.set('retry-after', String(r.retryAfter));
     if (r.link) h.set('link', r.link);
     if (r.rateRemaining !== undefined) h.set('x-ratelimit-remaining', String(r.rateRemaining));
     if (r.rateReset !== undefined) h.set('x-ratelimit-reset', String(r.rateReset));

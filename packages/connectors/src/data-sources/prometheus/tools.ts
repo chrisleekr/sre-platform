@@ -2,6 +2,7 @@ import * as z from 'zod';
 import type { ConnectorConfig } from '../../registry';
 import type { HostLookup } from '../../ssrf';
 import type { ConnectorTool, ToolRunOptions } from '../../types';
+import { requestRejected } from '../../request-rejection';
 import {
   DEFAULT_RANGE_FROM,
   DEFAULT_TO,
@@ -15,6 +16,12 @@ import {
   type FetchLike,
   type PrometheusConnectorOptions,
 } from './client';
+
+/** Both query tools carry it: this one query shape failed in most node investigations. */
+const NAME_DROP_HINT =
+  'Functions and arithmetic drop the metric name, so applying them to a selector that matches ' +
+  'several metric names (such as {__name__=~"a|b"}) fails with a duplicate labelset error; query ' +
+  'one metric name per call.';
 
 function ptool<S extends z.ZodType>(def: {
   name: string;
@@ -51,7 +58,8 @@ export function makePrometheusTools(
       description:
         'Evaluate an instant PromQL query at a single time (current value / snapshot). query is ' +
         'PromQL (e.g. "up", "rate(http_requests_total[5m])"). Optional time (ISO 8601 or relative ' +
-        'like now-5m; defaults to now). Anchor time to the incident onset, not the current time.',
+        'like now-5m; defaults to now). Anchor time to the incident onset, not the current time. ' +
+        NAME_DROP_HINT,
       inputSchema: z.object({ query: z.string(), time: z.string().optional() }),
       run: async ({ query, time }, call) => {
         const c = await client(call);
@@ -66,7 +74,8 @@ export function makePrometheusTools(
       description:
         'Evaluate a PromQL query over a time range (a series). query is PromQL; start/end are ISO 8601 ' +
         'or relative (now-1h); step is a resolution like "15s"/"1m" (defaults to ~250 points across the ' +
-        'window). Anchor start/end to the incident onset. Returns a matrix of series.',
+        'window). Anchor start/end to the incident onset. Returns a matrix of series. ' +
+        NAME_DROP_HINT,
       inputSchema: z.object({
         query: z.string(),
         start: z.string().optional(),
@@ -82,8 +91,9 @@ export function makePrometheusTools(
         const stepS = resolveStepSeconds(step, rangeSeconds);
         const points = rangeSeconds / stepS;
         if (points > MAX_POINTS)
-          throw new Error(
-            `prometheus query_range: range too wide for step (${Math.ceil(points)} points > ${MAX_POINTS}); increase step or narrow the window`,
+          throw requestRejected(
+            'prometheus query_range: range too wide for step',
+            `range too wide for step (${Math.ceil(points)} points > ${MAX_POINTS}); increase step or narrow the window`,
           );
         return ppost(fetchImpl, c, '/api/v1/query_range', {
           query,

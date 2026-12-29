@@ -1,3 +1,5 @@
+import { requestRejected } from './request-rejection';
+
 const UNIT_MS = {
   s: 1_000,
   m: 60_000,
@@ -21,5 +23,8 @@ export function resolveTimeMs(expression: string, nowMs: number, connector: stri
   }
   const parsed = Date.parse(value);
   if (Number.isFinite(parsed)) return parsed;
-  throw new Error(`${connector} connector: unparseable time '${expression}'`);
+  throw requestRejected(
+    `${connector} connector: unparseable time '${expression}'`,
+    `unparseable time '${expression}' (use ISO 8601, epoch seconds, now or e.g. now-1h)`,
+  );
 }

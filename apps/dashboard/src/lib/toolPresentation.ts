@@ -54,6 +54,10 @@ const FAILURES: Record<string, [label: string, detail: string]> = {
     'target not allowed',
     'The platform does not allow reading this target, so nothing was read.',
   ],
+  invalid_request: [
+    'request refused',
+    'The source refused the request as it was written, so nothing was read.',
+  ],
   provider_error: ['provider error', 'The source returned an error, so nothing was read.'],
 };
 

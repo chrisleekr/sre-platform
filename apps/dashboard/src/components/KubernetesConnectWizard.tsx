@@ -1,6 +1,6 @@
 import { RequestError, requestErrorMessage } from '../lib/request-error';
 import { SetupActions } from './SetupDialogSlots';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import type { KubernetesSettings, KubernetesTestResult } from '../lib/connectors';
 import { DataSourceNameField } from './DataSourceNameField';
 import { KubernetesVerification } from './KubernetesVerification';
@@ -16,6 +16,7 @@ import {
   SERVICE_ACCOUNT,
   STEPS,
   isPrivateApiUrl,
+  useRbacManifest,
   type KubernetesConnectWizardProps,
 } from './KubernetesConnectSupport';
 
@@ -54,8 +55,11 @@ export function KubernetesConnectWizard({
       : 'system';
   const [trust, setTrust] = useState<'system' | 'ca' | 'insecure'>(initialTrust);
   const [insecureAcknowledged, setInsecureAcknowledged] = useState(false);
-  const [manifest, setManifest] = useState('');
-  const [manifestError, setManifestError] = useState('');
+  const { manifest, manifestError, apiGroups, loadManifest, changeApiGroups } = useRbacManifest(
+    onFetchManifest,
+    installNamespace,
+    serviceAccount,
+  );
   const [token, setToken] = useState('');
   const [caCert, setCaCert] = useState('');
   const [busy, setBusy] = useState(false);
@@ -73,17 +77,6 @@ export function KubernetesConnectWizard({
   const needsCa = trust === 'ca' && !(mode === 'edit' && initialSettings?.caConfigured);
   const privateWithSystemTrust = isPrivateApiUrl(apiUrl) && trust === 'system';
   const passed = result?.status === 'healthy';
-
-  const loadManifest = useCallback((): void => {
-    setManifest('');
-    setManifestError('');
-    void onFetchManifest({
-      namespace: installNamespace,
-      serviceAccount,
-    }).then(setManifest, (cause) =>
-      setManifestError(requestErrorMessage(cause, 'Failed to load the RBAC install command.')),
-    );
-  }, [installNamespace, onFetchManifest, serviceAccount]);
 
   const continueFromCluster = (): void => {
     if (!dataSourceName.trim()) {
@@ -297,7 +290,9 @@ export function KubernetesConnectWizard({
             keepStoredCredential={mode === 'edit' && credentialConfigured && !serverChanged}
             manifest={manifest}
             error={manifestError}
-            onRetry={loadManifest}
+            onRetry={() => loadManifest()}
+            apiGroups={apiGroups}
+            onApiGroupsChange={changeApiGroups}
           />
           <SetupActions>
             <button type="button" onClick={() => setStep(1)} className="sre-action">

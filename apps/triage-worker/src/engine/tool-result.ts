@@ -35,6 +35,9 @@ const FAILURE_GUIDANCE: Record<ToolFailure, string> = {
   not_found:
     'The target does not exist as named or as this type; check the name and type, or record its absence under that name and type as evidence. Do not repeat this call unchanged',
   target_not_allowed: NOT_RETRYABLE,
+  // A refused request is a mistake in the call, not missing data, so the fix is to correct it.
+  invalid_request:
+    'The source refused this request as written; correct the arguments or query and call again. Do not repeat this call unchanged',
   timeout: RETRYABLE,
   rate_limited: RETRYABLE,
   unreachable: RETRYABLE,
@@ -47,6 +50,45 @@ export interface ModelToolResult {
   receipt: EvidenceReceipt;
 }
 
+/** Logs run oldest to newest, so the end of one is what a failure is read from. */
+const LOG_TOOL = /(?:^|_)get_(?:pod_logs|application_logs|job_logs|job_trace)$/;
+
+/** Shorten every string longer than `limit`, saying how much was dropped. */
+function clipStrings(value: unknown, limit: number, keepEnd: boolean): unknown {
+  if (typeof value === 'string') {
+    if (value.length <= limit) return value;
+    const cut = `[${value.length - limit} characters cut]`;
+    return keepEnd
+      ? `${cut}\n${value.slice(value.length - limit)}`
+      : `${value.slice(0, limit)}\n${cut}`;
+  }
+  if (Array.isArray(value)) return value.map((item) => clipStrings(item, limit, keepEnd));
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [key, clipStrings(item, limit, keepEnd)]),
+  );
+}
+
+/**
+ * Cut a tool's output to `maxCharacters` of model encoding, keeping the part that matters: the newest
+ * lines of a log, a share of every runbook found, and otherwise the start.
+ */
+export function cutForModel(tool: string, data: unknown, maxCharacters: number): string {
+  const keepEnd = LOG_TOOL.test(tool);
+  if (keepEnd || tool === 'search_runbooks') {
+    const clipped = (limit: number) => encodeForModel(clipStrings(data, limit, keepEnd));
+    let low = -1;
+    let high = maxCharacters;
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2);
+      if (clipped(middle).length <= maxCharacters) low = middle;
+      else high = middle - 1;
+    }
+    if (low >= 0) return clipped(low);
+  }
+  return encodeForModel(data).slice(0, maxCharacters);
+}
+
 /** Render one safe, bounded model result without presenting a cut payload as complete data. */
 export function renderModelToolResult(
   tool: string,
@@ -55,7 +97,7 @@ export function renderModelToolResult(
 ): ModelToolResult {
   if (!result.available) {
     return {
-      content: `error: ${result.failure ? `${result.failure}. ${FAILURE_GUIDANCE[result.failure]}` : 'tool failed'}; evidenceId: ${result.evidenceId}`,
+      content: `error: ${result.failure ? `${result.failure}${result.detail ? ` (${result.detail})` : ''}. ${FAILURE_GUIDANCE[result.failure]}` : 'tool failed'}; evidenceId: ${result.evidenceId}`,
       isError: true,
       receipt: { evidenceId: result.evidenceId, tool, outcome: 'unavailable' },
     };
@@ -76,7 +118,7 @@ export function renderModelToolResult(
     `totalCharacters: ${encoded.length}\n` +
     'instruction: narrow the query or reduce its limit before claiming absence\n' +
     'dataExcerpt:\n';
-  const excerpt = encoded.slice(0, Math.max(0, maxCharacters - header.length));
+  const excerpt = cutForModel(tool, result.data, Math.max(0, maxCharacters - header.length));
   return {
     content: `${header}${excerpt}`.slice(0, maxCharacters),
     isError: false,

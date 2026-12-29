@@ -31,17 +31,53 @@ describe('kubernetesRbacManifest', () => {
   });
 
   test('never grants read on secrets in any ClusterRole rule', () => {
-    // Least privilege: the supplement role only adds nodes, metrics and pods/log; a secrets grant
+    // Least privilege: a secrets grant in the supplement role
     // would defeat the whole point of the connector's secret-exclusion posture.
     expect(yaml).not.toMatch(/resources:.*secrets/);
     expect(yaml).not.toContain('- secrets');
   });
 
-  test('supplement ClusterRole grants nodes, metrics and pods/log only', () => {
+  test('supplement ClusterRole grants nodes, metrics and pods/log', () => {
     expect(yaml).toContain('name: sre-triage-reader-cluster-read');
     expect(yaml).toMatch(/resources:\s*\[?"?nodes/);
     expect(yaml).toContain('metrics.k8s.io');
     expect(yaml).toContain('pods/log');
+  });
+
+  test('grants storage reads and no wildcard resources by default', () => {
+    expect(yaml).toContain(
+      '  - apiGroups: [""]\n    resources: ["persistentvolumes"]\n    verbs: ["get", "list"]\n',
+    );
+    expect(yaml).toContain(
+      '  - apiGroups: ["storage.k8s.io"]\n    resources: ["storageclasses", "volumeattachments", "csinodes", "csidrivers"]\n    verbs: ["get", "list"]\n---',
+    );
+    expect(yaml).not.toContain('resources: ["*"]');
+  });
+
+  const withGroups = (apiGroups: string[]) =>
+    kubernetesRbacManifest({ namespace: 'ns', serviceAccount: 'sa', apiGroups });
+
+  test('grants each listed API group once, trimmed', () => {
+    expect(withGroups(['longhorn.io', ' postgresql.cnpg.io ', 'longhorn.io'])).toContain(
+      '  - apiGroups: ["longhorn.io", "postgresql.cnpg.io"]\n    resources: ["*"]\n    verbs: ["get", "list"]\n---',
+    );
+  });
+
+  test('emits no wildcard rule when every entry is blank', () => {
+    expect(withGroups([''])).not.toContain('resources: ["*"]');
+  });
+
+  test.each(['*', 'apps', 'Longhorn.io', 'a.b"]\n  verbs: ["*"]', `${'a'.repeat(250)}.com`])(
+    'rejects the API group %j',
+    (group) => {
+      expect(() => withGroups([group])).toThrow('invalid API group');
+    },
+  );
+
+  test('rejects more than 20 API groups', () => {
+    const groups = Array.from({ length: 21 }, (_, i) => `g${i}.example.com`);
+    expect(() => withGroups(groups)).toThrow('invalid API group');
+    expect(() => withGroups(groups.slice(1))).not.toThrow();
   });
 
   test('rejects path-injecting namespace or service account names', () => {

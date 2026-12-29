@@ -158,6 +158,18 @@ describe('kubernetes connector mutation helpers', () => {
     expect(call[1].headers).toMatchObject({ authorization: 'Bearer jwt' });
   });
 
+  test('fetchKubernetesManifest sends the API groups as one comma-separated parameter', async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true, text: async () => '' }) as Response);
+    globalThis.fetch = fetchMock;
+    await fetchKubernetesManifest('http://api', async () => ({ kind: 'bearer', token: 'jwt' }), {
+      namespace: 'ns',
+      serviceAccount: 'sa',
+      apiGroups: ['longhorn.io', 'postgresql.cnpg.io'],
+    });
+    const [url] = fetchMock.mock.calls[0] as unknown as [string];
+    expect(new URL(url).searchParams.get('apiGroups')).toBe('longhorn.io,postgresql.cnpg.io');
+  });
+
   test('testKubernetesConnector POSTs to /connectors/kubernetes/test and returns the result', async () => {
     const probe: KubernetesTestResult = {
       status: 'healthy',

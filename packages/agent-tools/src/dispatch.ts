@@ -36,15 +36,21 @@ export async function runTool<I, O>(
     // An abort surfaces as whatever the provider client throws; the run's reason is what the queue
     // and engine account for, and it needs no audit row because the run itself is ending.
     if (ctx.signal?.aborted) throw ctx.signal.reason;
-    result = { available: false, reason: 'error', failure: classifyToolError(error) };
+    const detail = rejectionDetail(error);
+    result = {
+      available: false,
+      reason: 'error',
+      failure: classifyToolError(error),
+      ...(detail ? { detail } : {}),
+    };
     outcome = 'error';
   }
   // The model and the audit sink see the same handler data. An `error` carries no data, only its
-  // code-owned failure class; raw error text stays out (CWE-209).
+  // code-owned failure class and a vetted refusal reason; raw error text stays out (CWE-209).
   const output = result.available
     ? result.data
     : result.failure
-      ? { failure: result.failure }
+      ? { failure: result.failure, ...(result.detail ? { detail: result.detail } : {}) }
       : undefined;
   const evidenceId = await ctx.audit.record({
     ...meta,
@@ -75,7 +81,31 @@ export function classifyToolError(error: unknown): ToolFailure {
     return 'permission_denied';
   if (status === 404) return 'not_found';
   if (failureCategory === 'unreachable' || failureCategory === 'tls') return 'unreachable';
+  // The provider refused the request as written, so the same call fails again until it is corrected.
+  if (status === 400 || status === 422) return 'invalid_request';
   return 'provider_error';
+}
+
+const REJECTION_MAX_CHARACTERS = 300;
+
+/**
+ * Reads why a request was refused from the typed `rejection` field, never the message.
+ *
+ * @remarks A connector sets `rejection` only from text that describes the request itself, such as a
+ * query syntax error, so it is safe to show the engine. Bounded and flattened to one line.
+ * @param error - Value thrown by a tool handler.
+ */
+function rejectionDetail(error: unknown): string | undefined {
+  if (typeof error !== 'object' || error === null) return undefined;
+  const { rejection } = error as Record<string, unknown>;
+  if (typeof rejection !== 'string') return undefined;
+  // Postgres jsonb rejects a lone surrogate, so a pair split by the cut is dropped.
+  const bounded = rejection
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, REJECTION_MAX_CHARACTERS)
+    .replace(/[\uD800-\uDBFF]$/u, '');
+  return bounded || undefined;
 }
 
 /**
