@@ -183,6 +183,8 @@ export interface EvidenceReviewProvenance {
   earlierEpisodeOf?: Pick<EarlierEpisode, 'incidentId' | 'relation' | 'episodes'>;
   /** Why a short check did not stand: the model's answer, the reviewer's verdict, or an error. */
   earlierEpisodeMiss?: 'differs' | 'unanswered' | 'rejected' | 'failed';
+  /** A responder wrote during the run, so a notice replaced the reviewed conclusion. */
+  withdrawn?: true;
 }
 
 export interface TriageResult {

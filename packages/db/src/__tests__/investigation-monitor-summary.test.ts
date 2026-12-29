@@ -68,12 +68,17 @@ test('a capped episode reads the newest concluded finding of the same monitor', 
     key: string,
     outcome: 'conclusive' | 'inconclusive' | 'failed',
     result: Record<string, unknown>,
+    operation: 'investigate' | 'verify-recovery' = 'investigate',
   ) => {
     const incident = await openIncident(tenantId);
     const run = await admitInvestigationRun(app.db, tenantId, incident.id, {
       jobId: randomUUID(),
-      operation: 'investigate',
-      trigger: { reason: 'new_episode', automatic: true, monitorKey: key },
+      operation,
+      trigger: {
+        reason: operation === 'investigate' ? 'new_episode' : 'recovery_verification',
+        automatic: true,
+        monitorKey: key,
+      },
       limits,
     });
     await completeInvestigationRun(app.db, tenantId, incident.id, {
@@ -90,12 +95,18 @@ test('a capped episode reads the newest concluded finding of the same monitor', 
   };
   await finish(monitorKey, 'inconclusive', { summary: 'An older finding.' });
   const newest = await finish(monitorKey, 'conclusive', { summary: 'The backup fills the disk.' });
-  // Neither a withheld result, a failed run nor another alert's finding may be quoted.
+  // Neither a withheld or withdrawn result, a failed run, a recovery check nor another alert's
+  // finding may be quoted.
   await finish(monitorKey, 'inconclusive', {
     summary: 'Could not double-check this result.',
     review: { status: 'failed' },
   });
+  await finish(monitorKey, 'inconclusive', {
+    summary: 'New responder context arrived during investigation.',
+    review: { status: 'supported', withdrawn: true },
+  });
   await finish(monitorKey, 'failed', { summary: 'Investigation failed.' });
+  await finish(monitorKey, 'conclusive', { summary: 'The alert cleared.' }, 'verify-recovery');
   await finish(`other-${randomUUID()}`, 'conclusive', { summary: 'A different alert.' });
 
   const latest = (keys: string[]) =>
@@ -133,9 +144,11 @@ test('a new episode is checked against the newest supported full investigation',
   };
   const older = await finish('An older full investigation.', { status: 'supported' });
   const newest = await finish('The newest full investigation.', { status: 'supported' });
-  // A short check must not become the next episode's reference, nor a result the review rejected.
+  // A short check must not become the next episode's reference, nor a result the review rejected or
+  // a responder's message withdrew.
   await finish('A short check.', { status: 'supported', earlierEpisode: 'matched' });
   await finish('A rejected result.', { status: 'rejected' });
+  await finish('A withdrawn result.', { status: 'supported', withdrawn: true });
   const episode = (await openIncident(tenantId)).id;
 
   const earlier = (incidentId: string, keys: string[], tenant = tenantId) =>
@@ -143,7 +156,7 @@ test('a new episode is checked against the newest supported full investigation',
   expect(await earlier(episode, [monitorKey])).toMatchObject({
     incidentId: newest,
     relation: 'recurrence',
-    episodes: 4,
+    episodes: 5,
     outcome: 'inconclusive',
     result: { summary: 'The newest full investigation.' },
   });

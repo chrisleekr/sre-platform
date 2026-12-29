@@ -142,6 +142,7 @@ test('a human reply is answered once, without a follow-up pass', async () => {
 
 test.each([
   ['throws', () => Promise.reject(new Error('provider down'))],
+  ['is rate limited', () => Promise.reject(new ProviderRateLimitError())],
   [
     'ends without a conclusion',
     () =>
@@ -169,14 +170,59 @@ test.each([
   expect(result.review?.followedUp).toBeUndefined();
 });
 
-test('a rate limit during the follow-up still redelivers the job', async () => {
+test('a follow-up stops in time to save the first result', async () => {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const limit = new AbortController();
+  const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal);
   const investigate = vi
     .fn<(task: TriageInput, bound: TriageRuntime) => Promise<TriageResult>>()
     .mockResolvedValueOnce(draft)
-    .mockRejectedValueOnce(new ProviderRateLimitError());
+    .mockImplementationOnce(async (_task, bound) => {
+      limit.abort(new DOMException('Too slow.', 'TimeoutError'));
+      // Both the engine and its tools must see the shorter limit.
+      expect(bound.ctx.signal?.aborted).toBe(true);
+      throw bound.signal.reason;
+    });
+  const engine = reviewedEngine(
+    { ...makeFakeEngine(), investigate },
+    makeFakeGenerator(() => rejection),
+    10 * 60_000,
+  );
+  const result = await engine.investigate(input, runtime());
+  const [limitMs] = timeout.mock.calls[0]!;
+  timeout.mockRestore();
+  warn.mockRestore();
+  expect(limitMs).toBeGreaterThan(7 * 60_000);
+  expect(limitMs).toBeLessThanOrEqual(8 * 60_000);
+  expect(result).toMatchObject({ summary: rejection.summary, review: { status: 'rejected' } });
+});
+
+test('a follow-up is skipped when no time is left for it', async () => {
+  const investigate = vi.fn(async () => draft);
+  const engine = reviewedEngine(
+    { ...makeFakeEngine(), investigate },
+    makeFakeGenerator(() => rejection),
+    60_000,
+  );
+  const result = await engine.investigate(input, runtime());
+  expect(investigate).toHaveBeenCalledOnce();
+  expect(result.review).toMatchObject({ status: 'rejected' });
+});
+
+test('the job deadline during a follow-up still ends the run', async () => {
+  const job = new AbortController();
+  const investigate = vi
+    .fn<(task: TriageInput, bound: TriageRuntime) => Promise<TriageResult>>()
+    .mockResolvedValueOnce(draft)
+    .mockImplementationOnce(async (_task, bound) => {
+      job.abort(new Error('job deadline'));
+      throw bound.signal.reason;
+    });
   const engine = reviewedEngine(
     { ...makeFakeEngine(), investigate },
     makeFakeGenerator(() => rejection),
   );
-  await expect(engine.investigate(input, runtime())).rejects.toBeInstanceOf(ProviderRateLimitError);
+  await expect(engine.investigate(input, { ...runtime(), signal: job.signal })).rejects.toThrow(
+    'job deadline',
+  );
 });

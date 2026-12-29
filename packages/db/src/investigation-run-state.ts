@@ -78,11 +78,15 @@ export async function existingJobAdmissionTx(
     : null;
 }
 
+/** A withdrawn run holds only a notice that a responder wrote while it ran. */
+const notWithdrawn = sql`${investigationRuns.result}->'review'->>'withdrawn' is null`;
+
 /**
  * Reads the newest concluded finding for any of these monitors.
  *
  * @remarks A capped episode otherwise tells the responder nothing about an alert that was just
- * investigated. Denied, failed and withheld runs are skipped.
+ * investigated. Denied, failed, withheld and withdrawn runs are skipped, and so are recovery checks,
+ * which say the alert cleared.
  *
  * @param tx - Existing transaction that carries tenant scope.
  * @param monitorKeys - Monitors of the capped episode.
@@ -105,6 +109,7 @@ export async function latestMonitorRunSummaryTx(
     .where(
       and(
         eq(investigationRuns.admissionDenied, false),
+        inArray(investigationRuns.operation, ['investigate', 'reassess']),
         inArray(investigationRuns.outcome, [
           'conclusive',
           'inconclusive',
@@ -113,6 +118,7 @@ export async function latestMonitorRunSummaryTx(
         sql`${investigationRuns.triggerMonitorKeys} && array[${keys}]::text[]`,
         // A run whose review failed holds only a notice that its result is withheld.
         sql`${investigationRuns.result}->'review'->>'status' is distinct from 'failed'`,
+        notWithdrawn,
       ),
     )
     .orderBy(desc(investigationRuns.completedAt))
@@ -154,6 +160,7 @@ export async function earlierEpisodeTx(
     sql`${investigationRuns.incidentId} <> ${incidentId}`,
     sql`${investigationRuns.result}->'review'->>'status' = 'supported'`,
     sql`${investigationRuns.result}->'review'->>'earlierEpisode' is distinct from 'matched'`,
+    notWithdrawn,
   );
   const columns = {
     incidentId: investigationRuns.incidentId,

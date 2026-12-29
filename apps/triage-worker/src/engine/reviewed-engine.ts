@@ -1,3 +1,4 @@
+import { DEFAULT_MAX_PROCESSING_MS } from '@sre/queue';
 import { citedEvidenceIds } from './evidence-review-budget';
 import { reviewInvestigation } from './evidence-review';
 import { providerLinks, renderedFindingText } from './provider-links';
@@ -11,6 +12,9 @@ import {
   type TriageResult,
   type TriageRuntime,
 } from './types';
+
+/** Kept back from the attempt so the first result can still be saved when a follow-up runs long. */
+const SAVE_RESERVE_MS = 2 * 60_000;
 
 const FOLLOW_UP_INSTRUCTION = [
   'This is a follow-up pass, not a signal change. A review could not confirm priorAssessment in the alert payload, so treat it as a draft rather than a trusted assessment.',
@@ -98,14 +102,20 @@ export function earlierEpisodeInput(input: TriageInput): TriageInput | null {
 /** Put normal and fallback conclusions behind one review boundary for every configured engine.
  * @param engine - Provider adapter that gathers evidence.
  * @param generator - Raw structured reviewer with shared usage accounting.
+ * @param maxProcessingMs - Ceiling on one attempt, which bounds the optional follow-up pass.
  */
-export function reviewedEngine(engine: TriageEngine, generator: StructuredGenerator): TriageEngine {
+export function reviewedEngine(
+  engine: TriageEngine,
+  generator: StructuredGenerator,
+  maxProcessingMs = DEFAULT_MAX_PROCESSING_MS,
+): TriageEngine {
   const run = async (
     input: TriageInput,
     runtime: TriageRuntime,
     execute: (bound: TriageRuntime) => Promise<TriageResult>,
     followUp = false,
   ): Promise<TriageResult> => {
+    const followUpEndsAt = Date.now() + maxProcessingMs - SAVE_RESERVE_MS;
     const records = new Map(
       (input.evidence ?? []).flatMap((item) => (item.id ? [[item.id, item] as const] : [])),
     );
@@ -151,6 +161,7 @@ export function reviewedEngine(engine: TriageEngine, generator: StructuredGenera
     const pass = async (
       investigate: (bound: TriageRuntime) => Promise<TriageResult>,
       wanted: (result: TriageResult) => boolean = () => true,
+      signal = runtime.signal,
     ) => {
       const result = await investigate(bound);
       // A result nobody will use is not worth a review call.
@@ -199,7 +210,7 @@ export function reviewedEngine(engine: TriageEngine, generator: StructuredGenera
           ],
         },
         evidence,
-        runtime.signal,
+        signal,
         input,
         currentAttemptIds,
       );
@@ -261,11 +272,21 @@ export function reviewedEngine(engine: TriageEngine, generator: StructuredGenera
     let outcome = matched ?? (await pass(execute));
     const next =
       followUp && !matched ? followUpInput(input, outcome.result, outcome.reviewed) : null;
-    if (next) {
+    const followUpMs = followUpEndsAt - Date.now();
+    if (next && followUpMs > 0) {
+      const signal = AbortSignal.any([runtime.signal, AbortSignal.timeout(followUpMs)]);
       try {
-        // The run already recorded the first pass's session and turn budget.
-        const second = await pass((follow) =>
-          engine.investigate(next, { ...follow, onExecutionMetadata: undefined }),
+        const second = await pass(
+          (follow) =>
+            engine.investigate(next, {
+              ...follow,
+              signal,
+              ctx: { ...follow.ctx, signal },
+              // The run already recorded the first pass's session and turn budget.
+              onExecutionMetadata: undefined,
+            }),
+          undefined,
+          signal,
         );
         // A pass that ended without a reviewed conclusion must not replace one that has content.
         if (
@@ -285,8 +306,8 @@ export function reviewedEngine(engine: TriageEngine, generator: StructuredGenera
           };
       } catch (error) {
         if (runtime.signal.aborted) throw runtime.signal.reason;
-        if (error instanceof ProviderRateLimitError) throw error;
-        // The first reviewed result is complete, so a failed follow-up keeps it rather than failing the run.
+        // The first reviewed result is complete, so a follow-up that fails, is rate limited or runs
+        // out of time keeps it rather than failing the run.
         warn('review.follow_up_failed', error);
       }
     }

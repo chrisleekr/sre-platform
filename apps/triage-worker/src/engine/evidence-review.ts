@@ -79,15 +79,25 @@ function questionWords(text: string): Set<string> {
   return new Set(words.filter((word) => word !== 'the' && word !== 'a' && word !== 'an'));
 }
 
+/** The words that hold a digit: a pod, a node, a time. */
+function identifiers(words: ReadonlySet<string>): string {
+  return [...words]
+    .filter((word) => /\d/.test(word))
+    .sort()
+    .join(' ');
+}
+
 /**
  * The reviewer reads the candidate's open questions and often returns one again in other words,
- * which lists the same check twice. Two questions match when most of their words are shared.
+ * which lists the same check twice. Two questions match when most of their words are shared and they
+ * name the same identifiers, since one differing pod or time makes it another check.
  */
 export function restatesQuestion(gap: string, questions: readonly string[]): boolean {
   const words = questionWords(gap);
   if (words.size === 0) return false;
   return questions.some((question) => {
     const other = questionWords(question);
+    if (identifiers(words) !== identifiers(other)) return false;
     const shared = [...words].filter((word) => other.has(word)).length;
     return shared / (words.size + other.size - shared) >= 0.7;
   });

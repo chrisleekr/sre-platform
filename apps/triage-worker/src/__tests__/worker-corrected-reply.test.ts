@@ -4,6 +4,7 @@ import {
   applyTriageResult,
   createIncident,
   getIncident,
+  investigationRuns,
   recordSurfaceBinding,
   surfaceDeliveries,
   upsertSurfaceConfig,
@@ -238,6 +239,11 @@ describe('TriageWorker resume dispositions', () => {
     const notice = history.find((message) => message.finding);
     expect(notice?.content).toContain('New responder context');
     expect(notice?.finding).not.toHaveProperty('repeatOf');
+    const [run] = await __fixture.admin.db
+      .select({ result: investigationRuns.result })
+      .from(investigationRuns)
+      .where(eq(investigationRuns.incidentId, incidentId));
+    expect(run?.result).toMatchObject({ review: { status: 'supported', withdrawn: true } });
     expect(await getIncident(__fixture.app.db, __fixture.tenantId, incidentId)).toMatchObject({
       rcaSummary: null,
       status: 'open',

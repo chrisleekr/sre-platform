@@ -65,9 +65,11 @@ export async function reconcileAssessmentInput(
     fence: newest.id,
     result: {
       ...result,
-      // The match predates the responder's message, so the finding must not assert it. The run still
-      // counts as a short check, so it is never a later check's reference.
-      ...(result.review ? { review: { ...result.review, earlierEpisodeOf: undefined } } : {}),
+      // The match predates the responder's message, so the finding must not assert it. The verdict was
+      // about the replaced conclusion, so the run is marked and never quoted or compared against.
+      ...(result.review
+        ? { review: { ...result.review, earlierEpisodeOf: undefined, withdrawn: true } }
+        : {}),
       outcome: 'inconclusive',
       disposition: undefined,
       summary:

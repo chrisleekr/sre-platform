@@ -463,3 +463,12 @@ test.each([
     ]),
   ).toBe(expected);
 });
+
+test.each([
+  ['checkout-1', false],
+  ['checkout-2', true],
+])('a question about pod %s restates one about checkout-2: %s', (pod, expected) => {
+  const question = (name: string) =>
+    `Did pod ${name} restart during the same time window as the alert?`;
+  expect(restatesQuestion(question(pod), [question('checkout-2')])).toBe(expected);
+});

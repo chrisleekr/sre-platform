@@ -24,7 +24,7 @@ import {
   type TriageEngine,
   type VisionModel,
 } from './engine/types';
-import type { LlmConfig } from './config';
+import { loadJobDeadlineConfig, type LlmConfig } from './config';
 import {
   makeAgentSdkClassifier,
   makeAgentSdkEngine,
@@ -159,6 +159,7 @@ function clientsFor(
   observability: AgentSdkObservability,
   env: NodeJS.ProcessEnv,
 ): LlmClients {
+  const { triageMaxProcessingMs } = loadJobDeadlineConfig(env);
   if (config.runtime === 'claude-agent-sdk') {
     const selected = {
       runtime: config,
@@ -168,7 +169,11 @@ function clientsFor(
       env,
     };
     return {
-      engine: reviewedEngine(makeAgentSdkEngine(selected), makeAgentSdkGenerator(selected)),
+      engine: reviewedEngine(
+        makeAgentSdkEngine(selected),
+        makeAgentSdkGenerator(selected),
+        triageMaxProcessingMs,
+      ),
       classifier: makeAgentSdkClassifier(selected),
       generator: makeAgentSdkGenerator(selected),
       vision: makeAgentSdkVision(selected),
@@ -179,6 +184,7 @@ function clientsFor(
     engine: reviewedEngine(
       selectEngine(selected, usage.observe),
       selectGenerator(selected, usage.observe),
+      triageMaxProcessingMs,
     ),
     classifier: selectClassifier(selected, usage.observe),
     generator: selectGenerator(selected, usage.observe),
