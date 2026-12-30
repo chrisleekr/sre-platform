@@ -24,7 +24,9 @@ const SENTENCE_CUT_MAX = 400;
 function trimToLength(value: string, max: number): string {
   // A value flattened to one line can already fit; cutting it would drop its last sentence.
   if (value.length <= max) return value;
-  if (max > SENTENCE_CUT_MAX) return `${value.slice(0, Math.max(0, max - 1))}…`;
+  // Postgres jsonb rejects a lone surrogate, so a pair split by the cut is dropped.
+  const hardCut = `${value.slice(0, Math.max(0, max - 1)).replace(/[\uD800-\uDBFF]$/u, '')}…`;
+  if (max > SENTENCE_CUT_MAX) return hardCut;
   const window = value.slice(0, max + 1);
   let end = -1;
   for (const match of window.matchAll(/[.!?](?=\s)|\n/g)) {
@@ -32,7 +34,7 @@ function trimToLength(value: string, max: number): string {
     if (cut <= max) end = cut;
   }
   if (end >= Math.ceil(max * 0.6)) return value.slice(0, end).trimEnd();
-  return `${value.slice(0, Math.max(0, max - 1))}…`;
+  return hardCut;
 }
 
 /**

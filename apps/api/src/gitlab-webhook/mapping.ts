@@ -163,7 +163,10 @@ export function eventSummary(
     return {
       tag: string(payload.tag),
       name: string(payload.name),
-      description: string(payload.description)?.slice(0, 500),
+      // Postgres jsonb rejects a lone surrogate, so a pair split by the cut is dropped.
+      description: string(payload.description)
+        ?.slice(0, 500)
+        .replace(/[\uD800-\uDBFF]$/u, ''),
       url: string(payload.url),
     };
   }

@@ -219,6 +219,22 @@ describe('GitLab group webhook ingress', () => {
     ]);
   });
 
+  test('stores a release whose description cut lands inside a character', async () => {
+    // jsonb rejects a lone surrogate, so a split character would fail the write and lose the event.
+    const deliveryId = randomUUID();
+    const kept = 'x'.repeat(499);
+    const response = await deliver(
+      'Release Hook',
+      { object_kind: 'release', project, tag: 'v1.0.0', description: `${kept}😀` },
+      deliveryId,
+    );
+    expect(response.status).toBe(202);
+    const [event] = await withTenant(app.db, tenantId, (tx) =>
+      tx.select().from(gitlabEvents).where(eq(gitlabEvents.deliveryId, deliveryId)),
+    );
+    expect(event!.summary.description).toBe(kept);
+  });
+
   test('rejects a bad secret and a valid event outside the configured group', async () => {
     const badSecret = await api.request(`/webhooks/gitlab/${webhookKey}`, {
       method: 'POST',

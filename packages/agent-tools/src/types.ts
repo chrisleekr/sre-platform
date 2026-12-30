@@ -52,7 +52,7 @@ export interface ToolAuditRecord {
   outcome: ToolOutcome;
   /**
    * The tool output, present only for a `data` run (working memory). `runTool` passes the SAME
-   * value here and to the model; the sink persists it verbatim.
+   * value here and to the model; the sink stores it unredacted, replacing only characters jsonb rejects.
    * For an `error` run it is `{ failure }` when the failure was classified, plus `detail` when the
    * refusal named its reason, otherwise absent.
    */

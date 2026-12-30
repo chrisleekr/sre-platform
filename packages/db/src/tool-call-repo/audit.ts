@@ -3,6 +3,7 @@ import type { Db } from '../client';
 import type { Tx } from '../rls';
 import { withTenant } from '../rls';
 import { agentToolCalls } from '../schema';
+import { storableJson } from './storable-json';
 
 export interface NewToolCall {
   incidentId: string;
@@ -28,7 +29,12 @@ export async function recordToolCall(db: Db, tenantId: string, call: NewToolCall
       .insert(agentToolCalls)
       // Trusted tenantId last: the invariant must not depend on object key order (a field on
       // `call` can never override the session tenant). Backstopped by the RLS WITH CHECK policy.
-      .values({ ...call, tenantId })
+      .values({
+        ...call,
+        input: storableJson(call.input),
+        output: storableJson(call.output),
+        tenantId,
+      })
       .returning({ id: agentToolCalls.id });
     return rows[0]!.id;
   });

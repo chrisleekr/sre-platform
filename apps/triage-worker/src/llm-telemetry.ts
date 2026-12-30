@@ -66,7 +66,9 @@ export async function startClaudeTelemetry(
     },
     async recordDiagnostic(message) {
       if (!/OTEL|OpenTelemetry/iu.test(message)) return;
-      await gap(`Claude telemetry diagnostic: ${message.slice(0, 2_000)}`);
+      // Postgres jsonb rejects a lone surrogate, so a pair split by the cut is dropped.
+      const bounded = message.slice(0, 2_000).replace(/[\uD800-\uDBFF]$/u, '');
+      await gap(`Claude telemetry diagnostic: ${bounded}`);
     },
     close() {
       closed ??= closeReceiver(server, state, gap);

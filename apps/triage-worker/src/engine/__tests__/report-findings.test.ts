@@ -113,6 +113,12 @@ describe('parseReportFindings', () => {
     expect(parseReportFindings({ summary: `${exact}x` }).summary).toHaveLength(4_000);
   });
 
+  test('drops a character split by the salvaged summary cut', () => {
+    // The summary is stored as jsonb, which rejects a lone surrogate.
+    const kept = 'x'.repeat(3_999);
+    expect(parseReportFindings({ summary: `${kept}😀` }).summary).toBe(kept);
+  });
+
   test('never throws on non-object input', () => {
     expect(() => parseReportFindings(null)).not.toThrow();
     expect(() => parseReportFindings('oops')).not.toThrow();

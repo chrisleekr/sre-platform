@@ -2,7 +2,7 @@
 // role seeds the control-plane tenant + incident and cleans up; the sink runs as app_user so FORCE
 // ROW LEVEL SECURITY binds. Proves the DB-backed audit sink persists an unredacted, tenant-scoped row,
 // that RLS isolates reads bidirectionally, that the WITH CHECK policy rejects a forged insert, and that
-// a log tail cut inside a surrogate pair is still stored, because jsonb rejects half of a pair.
+// output holding a NUL byte or half of a surrogate pair is still stored, because jsonb rejects both.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -140,7 +140,7 @@ describe('makeDbAuditSink persistence + RLS', () => {
   });
 
   it('stores a log tail whose cut lands inside a character', async () => {
-    // jsonb rejects a lone surrogate, so a split character would fail the write and lose the result.
+    // A split character would be stored as a replacement character, so the cut must drop it.
     const kept = 'x'.repeat(64 * 1024 - 1);
     const fetchImpl = (async (url: string | URL | Request) =>
       new URL(String(url)).pathname.endsWith('/logs')
@@ -188,5 +188,35 @@ describe('makeDbAuditSink persistence + RLS', () => {
         .where(sql`id = ${result.evidenceId}`),
     );
     expect((row!.output as { log: string }).log === kept).toBe(true);
+  });
+
+  it.each([
+    ['a NUL byte', 'before\u0000after'],
+    ['half of a surrogate pair', 'before\ud83dafter'],
+  ])('stores a tool result that arrives with %s', async (_name, line) => {
+    const evidenceId = await makeDbAuditSink({ db: app.db }).record({
+      tool: 'kubernetes_get_pod_logs',
+      tenantId: tenantA,
+      incidentId: incidentA,
+      input: { query: line },
+      latencyMs: 1,
+      outcome: 'data',
+      // The whole emoji and the literal backslash text are valid and must survive unchanged.
+      output: { lines: [line, '😀 \\u0000'], labels: { [line]: null } },
+    });
+
+    const [row] = await withTenant(app.db, tenantA, (tx) =>
+      tx
+        .select()
+        .from(agentToolCalls)
+        .where(sql`id = ${evidenceId}`),
+    );
+    expect(row).toMatchObject({
+      input: { query: 'before\ufffdafter' },
+      output: {
+        lines: ['before\ufffdafter', '😀 \\u0000'],
+        labels: { 'before\ufffdafter': null },
+      },
+    });
   });
 });

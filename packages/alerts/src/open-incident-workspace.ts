@@ -388,7 +388,8 @@ export async function openIncidentWorkspace(
       type: 'triage',
       payload: {
         incidentId: created.id,
-        title: input.title,
+        // Callers cut titles by length, some before a suffix, and Postgres jsonb rejects half a pair.
+        title: input.title?.replace(/\p{Surrogate}/gu, ''),
         alert: input.subject ? safeSnapshot(input.subject.snapshot) : input.context,
         fingerprint,
         ...(signalMaterials.length > 0 ? { signalMaterials } : {}),

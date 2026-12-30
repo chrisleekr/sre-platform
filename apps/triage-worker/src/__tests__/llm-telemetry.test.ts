@@ -100,6 +100,19 @@ describe('Claude native OTLP receiver', () => {
     });
   });
 
+  test('drops a character split by the diagnostic length cut', async () => {
+    // The reason is stored as jsonb, which rejects a lone surrogate.
+    const persist = vi.fn(async () => undefined);
+    const receiver = await startClaudeTelemetry(persist);
+    const kept = 'OTEL '.padEnd(1_999, 'x');
+    await receiver.recordDiagnostic(`${kept}😀`);
+    await receiver.close();
+    expect(persist).toHaveBeenCalledWith({
+      kind: 'trace_gap',
+      payload: { reason: `Claude telemetry diagnostic: ${kept}` },
+    });
+  });
+
   test('ends the exporter response when both the provider event and trace-gap writes fail', async () => {
     const receiver = await startClaudeTelemetry(async () => {
       throw new Error('database unavailable');

@@ -196,6 +196,22 @@ describe('openIncidentWorkspace', () => {
     expect(await countForFingerprint(fingerprint)).toBe(0);
   });
 
+  test.each([
+    ['at the end', 'Checkout is down \ud83d', 'Checkout is down '],
+    ['before a suffix', 'checkout\ud83d needs attention 🔥', 'checkout needs attention 🔥'],
+  ])(
+    'opens an incident whose title was cut inside a character %s',
+    async (_name, title, stored) => {
+      // The title is copied into the jsonb job payload, which rejects a lone surrogate.
+      const result = await openIncidentWorkspace({ appDb: app.db, queue }, { ...input(), title });
+      const [job] = await admin.db
+        .select()
+        .from(jobs)
+        .where(sql`id = ${result.jobId}`);
+      expect(job!.payload).toMatchObject({ title: stored });
+    },
+  );
+
   test('returns the active workspace without another subject, opener, signal, or job', async () => {
     const request = input();
     const created = await openIncidentWorkspace({ appDb: app.db, queue }, request);
