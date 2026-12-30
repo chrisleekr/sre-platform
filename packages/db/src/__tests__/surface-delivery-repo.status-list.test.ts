@@ -139,20 +139,23 @@ test('lists one thread and incident of lifecycle and finding rows, newest first'
   expect(await list(tenantB, one.bindingId, one.incidentId)).toEqual([]);
 });
 
-test('many later results do not push out the status or the trusted finding', async () => {
+test('many later failures do not push out the status or an earlier better finding', async () => {
   const { incidentId, bindingId } = await open();
   const status = await append(incidentId, 'lifecycle');
   const trusted = await append(incidentId, 'finding', {
     finding: { promotion: 'trusted_assessment' } as never,
   });
-  for (let i = 0; i < 55; i++)
-    await append(incidentId, 'finding', { finding: { promotion: 'not_promoted' } as never });
+  const result = (promotionReason: string) => ({
+    finding: { promotion: 'not_promoted', promotionReason } as never,
+  });
+  const usable = await append(incidentId, 'finding', result('investigation_inconclusive'));
+  for (let i = 0; i < 55; i++) await append(incidentId, 'finding', result('investigation_failed'));
 
   const ids = (await listBindingStatusMessages(app.db, tenantA, bindingId, incidentId)).map(
     (row) => row.message.id,
   );
-  expect(ids).toHaveLength(22);
-  expect(ids.slice(-2)).toEqual([trusted, status]);
+  expect(ids).toHaveLength(23);
+  expect(ids.slice(-3)).toEqual([usable, trusted, status]);
 });
 
 test('leaves out a row the thread never showed', async () => {

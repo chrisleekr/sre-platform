@@ -435,12 +435,13 @@ export async function listBindingStatusMessages(
   Array<{ message: typeof incidentMessages.$inferSelect; remoteMessageId: string | null }>
 > {
   return withTenant(db, tenantId, (tx) => {
-    // Limited per group, so many results of one sort cannot push out the status or trusted finding.
+    // Limited per group, so many results of one sort cannot push out the status or a better finding.
     const ranked = tx
       .select({
         id: surfaceDeliveries.id,
         rank: sql<number>`row_number() over (
-          partition by ${incidentMessages.kind}, ${incidentMessages.finding}->>'promotion'
+          partition by ${incidentMessages.kind}, ${incidentMessages.finding}->>'promotion',
+            ${incidentMessages.finding}->>'promotionReason', ${incidentMessages.finding}->>'withheld'
           order by ${incidentMessages.createdAt} desc, ${incidentMessages.id} desc
         )`.as('rank'),
       })

@@ -64,8 +64,12 @@ async function foldIntoStatusPost(
     await poster.update(target, statusPost.messageId, combined, link);
   } catch (err) {
     if (!isUneditable(err)) throw err;
+    const chosen = err.code === 'msg_too_long' ? combined.assessment : undefined;
+    // A better finding is what does not fit, so this one stays on the dashboard as it would beside it.
+    if (chosen && chosen.id !== msg.id)
+      return { operation: 'update', remoteMessageId: statusPost.messageId };
     // This finding gets its own post, so the status post must not keep showing the one it replaces.
-    if (err.code === 'msg_too_long' && combined.assessment?.id === msg.id)
+    if (chosen)
       await poster
         .update(target, statusPost.messageId, { ...combined, assessment: undefined }, link)
         .catch((refused: unknown) => {
