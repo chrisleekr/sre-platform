@@ -295,7 +295,8 @@ describe('incident response workspace', () => {
 
   test('wires evidence expansion, detail JSON, and older-page loading to the evidence hook', async () => {
     const item: EvidenceListItem = {
-      id: 'evidence-1',
+      // The inspector accepts only UUID hashes, so another id is closed again when its mount effect runs after the click.
+      id: '22222222-2222-4222-8222-222222222222',
       tool: 'query_metrics',
       outcome: 'data',
       latencyMs: 12,
