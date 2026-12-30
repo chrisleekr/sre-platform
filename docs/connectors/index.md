@@ -99,7 +99,7 @@ investigation needs.
 **Verified when you save.** Setup proves the exact reads the platform needs, and tells you which
 permission is missing rather than failing later inside an incident.
 
-**Results are not redacted.** The audit database stores connector output as returned, including
+**Results are not redacted.** The audit database stores connector output without redaction, including
 any credential in it. The model provider receives the same output, encoded and possibly truncated,
 and the conversation and Slack receive what the model writes from it. Scope each connector
 credential to read-only access and to the data triage needs.

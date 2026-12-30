@@ -26,6 +26,14 @@ describe('parseWithLengthRepair', () => {
     expect(raw.notes[1]!.text).toHaveLength(900);
   });
 
+  test.each([400, 1_000])('drops a character split by a trim to %i', (max) => {
+    // Repaired text is stored as jsonb, which rejects a lone surrogate.
+    const kept = 'x'.repeat(max - 2);
+    expect(
+      parseWithLengthRepair(z.object({ text: z.string().max(max) }), { text: `${kept}😀 more` }),
+    ).toEqual({ text: `${kept}…` });
+  });
+
   test('never trims an over-long array, because dropping items drops findings', () => {
     const ids = Array.from({ length: 5 }, () => crypto.randomUUID());
     const raw = {

@@ -1,6 +1,6 @@
 // One row per triage tool run: the durable audit trail behind the engine-agnostic ToolAuditSink
-// under RLS. Input and output are stored as the tool saw and returned them, without redaction, so
-// connector credentials must be scoped read-only.
+// under RLS. Input and output are stored without redaction, so connector credentials must be scoped
+// read-only. Only characters jsonb rejects are replaced.
 import {
   pgTable,
   uuid,

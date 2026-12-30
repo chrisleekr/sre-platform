@@ -288,6 +288,22 @@ describe('platform observation resolvers', () => {
     expect(resolved.subject.state).toBe('firing');
   });
 
+  test('drops a character split by the snapshot length cut', async () => {
+    // The snapshot is stored as jsonb, which rejects a lone surrogate.
+    const kept = 'x'.repeat(499);
+    await admin.db
+      .update(deployments)
+      .set({ ref: `${kept}😀` })
+      .where(sql`id = ${deploymentId}`);
+
+    const resolved = await resolveObservation({ db: app.db, cache }, tenantId, {
+      kind: 'deployment',
+      deploymentId,
+    });
+
+    expect(resolved.subject.snapshot.ref).toBe(kept);
+  });
+
   test('rejects a server-confirmed healthy deployment', async () => {
     await admin.db
       .update(deployments)

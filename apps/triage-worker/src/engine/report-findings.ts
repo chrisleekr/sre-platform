@@ -98,7 +98,8 @@ export function parseReportFindings(input: unknown): ReportFindings {
   const obj = (input ?? {}) as Record<string, unknown>;
   const summary =
     typeof obj.summary === 'string' && obj.summary.length > 0
-      ? obj.summary.slice(0, SUMMARY_MAX_CHARACTERS)
+      ? // Postgres jsonb rejects a lone surrogate, so a pair split by the cut is dropped.
+        obj.summary.slice(0, SUMMARY_MAX_CHARACTERS).replace(/[\uD800-\uDBFF]$/u, '')
       : 'No structured summary produced.';
   const confidence =
     typeof obj.confidence === 'number'
