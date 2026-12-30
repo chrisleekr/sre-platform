@@ -42,6 +42,7 @@ export async function listStandingQuestions(
         monitorKey,
         incidentId: incidents.id,
         incidentTitle: incidents.title,
+        archivedAt: incidents.archivedAt,
         // Window functions run before DISTINCT ON, so this counts the whole group.
         investigations: sql<number>`(count(*) over (partition by ${monitorKey}))::int`,
         lastInvestigatedAt: investigationRuns.completedAt,
@@ -83,7 +84,10 @@ export async function listStandingQuestions(
   );
   // The limit applies after filtering, so alerts with nothing to ask do not use up rows.
   return rows
-    .flatMap(({ unknowns, lastInvestigatedAt, ...row }) => {
+    .flatMap(({ unknowns, lastInvestigatedAt, archivedAt, ...row }) => {
+      // Nobody can open an archived incident to answer. Dropped here, not in the query, so its runs
+      // still count.
+      if (archivedAt) return [];
       const questions = (Array.isArray(unknowns) ? (unknowns as InvestigationGap[]) : [])
         .filter((gap) => HUMAN_CATEGORIES.has(gap.category))
         .map(({ question, category }) => ({ question, category }));

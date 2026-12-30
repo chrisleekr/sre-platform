@@ -126,3 +126,19 @@ test('a reassessment of several alerts counts for each and replaces their older 
     ['pair-b', 1, 'New?'],
   ]);
 });
+
+test('leaves out an alert whose latest incident is archived, but still counts archived runs', async () => {
+  const archive = (id: string) =>
+    admin.db.update(incidents).set({ archivedAt: new Date() }).where(eq(incidents.id, id));
+  await archive(await seedRun('gone', 40, { unknowns: [ask('Unreachable?')] }));
+  await archive(await seedRun('back', 40, { unknowns: [ask('Before?')] }));
+  await seedRun('back', 4, { unknowns: [ask('Now?')] });
+
+  const items = await listStandingQuestions(app.db, tenantA);
+
+  expect(items.find((item) => item.monitorKey === 'gone')).toBeUndefined();
+  expect(items.find((item) => item.monitorKey === 'back')).toMatchObject({
+    investigations: 2,
+    questions: [{ question: 'Now?' }],
+  });
+});

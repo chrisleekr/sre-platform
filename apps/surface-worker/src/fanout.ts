@@ -33,6 +33,9 @@ const UNEDITABLE = new Set([
   'msg_too_long',
 ]);
 
+const isUneditable = (err: unknown): err is SlackApiError =>
+  err instanceof SlackApiError && UNEDITABLE.has(err.code);
+
 /** Edit an assessment finding into the incident's status post. Null means post it on its own. */
 async function foldIntoStatusPost(
   deps: FanoutDeps,
@@ -60,8 +63,15 @@ async function foldIntoStatusPost(
   try {
     await poster.update(target, statusPost.messageId, combined, link);
   } catch (err) {
-    if (err instanceof SlackApiError && UNEDITABLE.has(err.code)) return null;
-    throw err;
+    if (!isUneditable(err)) throw err;
+    // This finding gets its own post, so the status post must not keep showing the one it replaces.
+    if (err.code === 'msg_too_long' && combined.assessment?.id === msg.id)
+      await poster
+        .update(target, statusPost.messageId, { ...combined, assessment: undefined }, link)
+        .catch((refused: unknown) => {
+          if (!isUneditable(refused)) throw refused;
+        });
+    return null;
   }
   return { operation: 'update', remoteMessageId: statusPost.messageId };
 }
