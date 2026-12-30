@@ -474,3 +474,11 @@ test.each([
     `Did pod ${name} restart during the same time window as the alert?`;
   expect(restatesQuestion(question(pod), [question('checkout-2')])).toBe(expected);
 });
+
+test.each([
+  ['before', false],
+  ['after', true],
+])('a question about the time %s the alert restates one about after it: %s', (side, expected) => {
+  const question = (word: string) => `Did pod checkout-2 restart ${word} the alert fired?`;
+  expect(restatesQuestion(question(side), [question('after')])).toBe(expected);
+});

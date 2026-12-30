@@ -238,7 +238,10 @@ export function reviewedEngine(engine: TriageEngine, generator: StructuredGenera
         );
         miss =
           short.result.sameAsEarlierEpisode === true
-            ? 'rejected'
+            ? // A review that broke, or a run that ended early, says nothing about the match.
+              short.reviewed.review?.status === 'rejected'
+              ? 'rejected'
+              : 'failed'
             : short.result.sameAsEarlierEpisode === false
               ? 'differs'
               : 'unanswered';

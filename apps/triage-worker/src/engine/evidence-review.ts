@@ -81,10 +81,12 @@ function questionWords(text: string): Set<string> {
   return new Set(words.filter((word) => word !== 'the' && word !== 'a' && word !== 'an'));
 }
 
-/** The words that are more than letters: a pod, a node, a time. */
+const TIME_ORDER = new Set(['before', 'after', 'during', 'since', 'until']);
+
+/** The words that set what a check covers: a pod, a node, a time, or which side of a time. */
 function identifiers(words: ReadonlySet<string>): string {
   return [...words]
-    .filter((word) => /[^a-z]/.test(word))
+    .filter((word) => /[^a-z]/.test(word) || TIME_ORDER.has(word))
     .sort()
     .join(' ');
 }
@@ -92,7 +94,7 @@ function identifiers(words: ReadonlySet<string>): string {
 /**
  * The reviewer reads the candidate's open questions and often returns one again in other words,
  * which lists the same check twice. Two questions match when most of their words are shared and they
- * name the same identifiers, since one differing pod or time makes it another check.
+ * name the same identifiers, since one differing pod, time or before/after makes it another check.
  */
 export function restatesQuestion(gap: string, questions: readonly string[]): boolean {
   const words = questionWords(gap);

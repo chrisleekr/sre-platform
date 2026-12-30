@@ -106,12 +106,28 @@ test('a matching episode ends after the short check, with no full investigation'
   expect(reviewed.summary).toBe('Episode 13 of the known load pattern.');
 });
 
+const accepts = { supported: true, summary: 'Supported.', evidenceIds: [evidenceId] };
+const rejects = {
+  supported: false,
+  rejection: 'insufficient_evidence',
+  summary: 'Unproven.',
+  evidenceIds: [],
+  gaps: [],
+};
+
 test.each([
   // Only a claimed match is reviewed: any other short result is discarded unread.
-  ['the engine says it differs', result({ sameAsEarlierEpisode: false }), true, 'differs', 1],
-  ['the engine gives no answer', result({}), true, 'unanswered', 1],
-  ['the reviewer rejects the match', result({ sameAsEarlierEpisode: true }), false, 'rejected', 2],
-])('a full investigation follows when %s', async (_name, short, reviewSupports, miss, calls) => {
+  ['the engine says it differs', result({ sameAsEarlierEpisode: false }), accepts, 'differs', 1],
+  ['the engine gives no answer', result({}), accepts, 'unanswered', 1],
+  [
+    'the reviewer rejects the match',
+    result({ sameAsEarlierEpisode: true }),
+    rejects,
+    'rejected',
+    2,
+  ],
+  ['the review itself fails', result({ sameAsEarlierEpisode: true }), {}, 'failed', 2],
+])('a full investigation follows when %s', async (_name, short, firstReview, miss, calls) => {
   const full = result({ sessionId: 'full', turnBudget: 20, summary: 'A new cause.' });
   const investigate = vi
     .fn<(task: TriageInput, bound: TriageRuntime) => Promise<TriageResult>>()
@@ -120,9 +136,7 @@ test.each([
   let reviews = 0;
   const generator = makeFakeGenerator(() => {
     reviews += 1;
-    return reviews === 1 && !reviewSupports
-      ? { supported: false, rejection: 'insufficient_evidence', summary: 'Unproven.', gaps: [] }
-      : { supported: true, summary: 'Supported.', evidenceIds: [evidenceId] };
+    return reviews === 1 ? firstReview : accepts;
   });
   const reviewed = await reviewedEngine(engineWith(investigate), generator).investigate(
     input,
