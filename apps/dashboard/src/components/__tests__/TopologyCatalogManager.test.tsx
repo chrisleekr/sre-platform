@@ -185,7 +185,7 @@ describe('TopologyCatalogManager', () => {
       }),
     );
     expect(onSaved).toHaveBeenCalledOnce();
-    expect(screen.getByRole('status').textContent).toMatch(/checkout is registered/i);
+    expect((await screen.findByRole('status')).textContent).toMatch(/checkout is registered/i);
   });
 
   test('saves an explicit relationship and prevents a self-edge', async () => {
