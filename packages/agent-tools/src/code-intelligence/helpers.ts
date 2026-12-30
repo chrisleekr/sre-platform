@@ -197,8 +197,9 @@ function excerpt(
     .slice(start - 1, end)
     .map((value, index) => `${start + index}: ${value}`)
     .join('\n');
+  // Postgres jsonb rejects a lone surrogate, so a pair split by the cut is dropped.
   if (rendered.length > MAX_EXCERPT_CHARS)
-    rendered = `${rendered.slice(0, MAX_EXCERPT_CHARS - 1)}…`;
+    rendered = `${rendered.slice(0, MAX_EXCERPT_CHARS - 1).replace(/[\uD800-\uDBFF]$/u, '')}…`;
   return { startLine: start, endLine: end, excerpt: rendered };
 }
 

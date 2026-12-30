@@ -150,7 +150,9 @@ export function parseLogStream(body: string, maxChars: number): string {
     }
   }
   const joined = lines.length > 0 ? lines.join('\n') : body;
-  return joined.length > maxChars ? joined.slice(-maxChars) : joined;
+  if (joined.length <= maxChars) return joined;
+  // Postgres jsonb rejects a lone surrogate, so a pair split by the cut is dropped.
+  return joined.slice(-maxChars).replace(/^[\uDC00-\uDFFF]/u, '');
 }
 
 /** A parsed value carries a manifest if it (or any array element) has an `apiVersion` or `kind`. */

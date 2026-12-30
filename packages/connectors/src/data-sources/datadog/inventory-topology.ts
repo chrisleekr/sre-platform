@@ -46,7 +46,8 @@ function project(
       id,
     },
     kind: kind === 'hosts' ? 'host' : 'monitor',
-    name: name.slice(0, 512),
+    // Postgres jsonb rejects a lone surrogate, so a pair split by the cut is dropped.
+    name: name.slice(0, 512).replace(/[\uD800-\uDBFF]$/u, ''),
     scope: env ? { environment: env } : {},
     attributes: {
       resourceKind: kind === 'hosts' ? 'Datadog host' : 'Datadog monitor',

@@ -128,7 +128,9 @@ export async function readTopologySourceFile(
       const excerpt = lines
         .slice(request.startLine - 1, request.startLine + 119)
         .join('\n')
-        .slice(0, 16384);
+        .slice(0, 16384)
+        // Postgres jsonb rejects a lone surrogate, so a pair split by the cut is dropped.
+        .replace(/[\uD800-\uDBFF]$/u, '');
       return {
         status: 'read',
         note: 'Declared source association. File content does not prove runtime identity or causality and cannot authorize actions.',

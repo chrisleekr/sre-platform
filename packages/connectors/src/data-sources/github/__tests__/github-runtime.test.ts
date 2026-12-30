@@ -53,6 +53,19 @@ describe('get_job_logs — redirect handling', () => {
     expect(out.body).toHaveLength(64 * 1024);
   });
 
+  it('drops a character the tail cut would split', async () => {
+    const kept = 'A'.repeat(64 * 1024 - 1);
+    const { fetchImpl } = makeFetch(
+      logsRoutes('https://blob.example.com/x', { status: 200, text: `😀${kept}` }),
+    );
+    const t = makeGitHubConnector(cfg(), fetchImpl, publicLookup)
+      .tools()
+      .find((t) => t.name === 'get_job_logs')!;
+    const out = (await t.run({ job_id: 1 })) as { truncated: boolean; body: string };
+    expect(out.truncated).toBe(true);
+    expect(out.body === kept).toBe(true);
+  });
+
   it('rejects a redirect with no Location', async () => {
     const { fetchImpl } = makeFetch(logsRoutes(undefined, { status: 200, text: '' }));
     const t = makeGitHubConnector(cfg(), fetchImpl, publicLookup)

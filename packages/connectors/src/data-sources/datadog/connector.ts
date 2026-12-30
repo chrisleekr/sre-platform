@@ -223,7 +223,10 @@ function mapLog(raw: unknown): Record<string, unknown> {
     at: str(a.timestamp),
     status: str(a.status),
     service: str(a.service),
-    message: str(a.message)?.slice(0, 500),
+    // Postgres jsonb rejects a lone surrogate, so a pair split by the cut is dropped.
+    message: str(a.message)
+      ?.slice(0, 500)
+      .replace(/[\uD800-\uDBFF]$/u, ''),
   };
 }
 

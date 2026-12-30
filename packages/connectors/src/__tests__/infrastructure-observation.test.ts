@@ -52,6 +52,15 @@ describe('normalizeInfrastructureObservation', () => {
     expect(first.summary).toBe('1 OOM-killed container · 1 restart · OOMKilled · MemoryPressure');
   });
 
+  test('drops a character the length bound would split', () => {
+    const kept = 'x'.repeat(199);
+    const result = normalizeInfrastructureObservation(
+      snapshot({ metadata: { kind: 'pod', namespace: `${kept}😀` } }),
+      new Date('2026-08-28T01:00:20.000Z'),
+    );
+    expect(result.snapshot).toMatchObject({ namespace: kept });
+  });
+
   test('changes the material hash when a diagnostic value changes', () => {
     const now = new Date('2026-08-28T01:00:20.000Z');
     const first = normalizeInfrastructureObservation(snapshot(), now);

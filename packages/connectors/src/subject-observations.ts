@@ -45,6 +45,8 @@ const text = (value: unknown, max = MAX_STRING): string | undefined =>
         .join('')
         .trim()
         .slice(0, max)
+        // Postgres jsonb rejects a lone surrogate, so a pair split by the cut is dropped.
+        .replace(/[\uD800-\uDBFF]$/u, '')
     : undefined;
 
 const strings = (value: unknown, maxItems: number, maxLength: number): string[] =>

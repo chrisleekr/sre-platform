@@ -47,6 +47,23 @@ describe('investigate_code', () => {
     expect(testCase.audit.records[0]).toMatchObject({ tool: 'investigate_code', outcome: 'data' });
   });
 
+  // The two prefixes shift the text by one unit, so one of them puts the cut inside a character.
+  test.each(['', 'x'])('never splits a character when bounding an excerpt (%j)', async (prefix) => {
+    const testCase = __fixture.setup({
+      deployments: [__fixture.deployment(__fixture.OLD, '2026-08-20T12:00:00Z')],
+      reader: __fixture.reader(
+        __fixture.repository(),
+        __fixture.sourceText(`${prefix}${'😀'.repeat(9_000)}`),
+      ),
+    });
+    const result = await testCase.run({ stackTrace: '/workspace/src/orders.ts:42:9' });
+
+    if (!result.available) throw new Error('expected code evidence');
+    const { excerpt } = result.data.evidence[0]!;
+    expect(excerpt.endsWith('😀…')).toBe(true);
+    expect(excerpt.length).toBeLessThanOrEqual(16 * 1024);
+  });
+
   test('selects the deployment at provider onset rather than later incident ingestion time', async () => {
     const testCase = __fixture.setup({
       onsetAt: new Date('2026-08-20T13:00:00Z'),
