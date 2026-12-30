@@ -7,6 +7,7 @@
 | [Dashboard](overview.md) | What needs me right now? |
 | [Incidents](incidents.md) | Show me every case, filtered how I want. |
 | [Signals](signals.md) | What came in, and was each signal routed to an investigation, a ticket, or the log? |
+| [Standing questions](standing-questions.md) | Which questions do recurring alerts keep leaving for a person? |
 
 ## Observe
 

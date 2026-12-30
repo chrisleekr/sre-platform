@@ -1,5 +1,11 @@
 import { SURFACE_MIRRORED_KINDS, incidentUrl, postmortemUrl, type HubMessage } from '@sre/hub';
-import { SlackApiError, type Surface, type SurfacePoster, type SurfaceTarget } from '@sre/surfaces';
+import {
+  SlackApiError,
+  type OutboundMessage,
+  type Surface,
+  type SurfacePoster,
+  type SurfaceTarget,
+} from '@sre/surfaces';
 import type {
   DeliveryTarget,
   FanoutDeps,
@@ -11,11 +17,69 @@ import {
   SAFE_RETRY_DELAY_MS,
   acquireBlocking,
   activityLine,
+  isAssessmentFinding,
   memoFor,
+  statusMessage,
   type SurfaceApplyResult,
 } from './fanout-support';
 
 export * from './fanout-contracts';
+
+/** Slack refuses these edits for good, so the finding gets its own post instead of being lost. */
+const UNEDITABLE = new Set([
+  'message_not_found',
+  'cant_update_message',
+  'edit_window_closed',
+  'msg_too_long',
+]);
+
+const isUneditable = (err: unknown): err is SlackApiError =>
+  err instanceof SlackApiError && UNEDITABLE.has(err.code);
+
+/** Edit an assessment finding into the incident's status post. Null means post it on its own. */
+async function foldIntoStatusPost(
+  deps: FanoutDeps,
+  poster: SurfacePoster,
+  target: SurfaceTarget,
+  surface: Surface,
+  bindingId: string,
+  bindingAssignmentVersion: number,
+  tenantId: string,
+  msg: HubMessage,
+): Promise<SurfaceApplyResult | null> {
+  if (!isAssessmentFinding(msg)) return null;
+  const statusPost = await deps.getStatusPost(tenantId, surface, bindingId);
+  // A thread can be reassigned to another incident, and its status post goes with it.
+  if (
+    !statusPost?.messageId ||
+    statusPost.incidentId !== msg.incidentId ||
+    statusPost.assignmentVersion !== bindingAssignmentVersion
+  )
+    return null;
+  const listed = await deps.listStatusMessages(tenantId, bindingId, msg.incidentId);
+  const combined = statusMessage(msg, listed, statusPost.messageId);
+  if (!combined) return null;
+  const link = incidentUrl(deps.dashboardBaseUrl, msg.incidentId);
+  try {
+    await poster.update(target, statusPost.messageId, combined, link);
+  } catch (err) {
+    if (!isUneditable(err)) throw err;
+    const chosen = err.code === 'msg_too_long' ? combined.assessment : undefined;
+    // A better finding is what does not fit, so this one stays on the dashboard as it would beside it.
+    if (chosen && chosen.id !== msg.id)
+      return { operation: 'update', remoteMessageId: statusPost.messageId };
+    // This finding gets its own post, so the status post must not keep showing the one it replaces.
+    if (chosen)
+      await poster
+        .update(target, statusPost.messageId, { ...combined, assessment: undefined }, link)
+        .catch((failed: unknown) => {
+          // Any other failure leaves the older finding up, which is better than losing this one.
+          if (failed instanceof SlackApiError && failed.certainty === 'retryable') throw failed;
+        });
+    return null;
+  }
+  return { operation: 'update', remoteMessageId: statusPost.messageId };
+}
 
 async function applyToSurface(
   deps: FanoutDeps,
@@ -46,8 +110,18 @@ async function applyToSurface(
       };
     }
     const link = incidentUrl(deps.dashboardBaseUrl, incidentId);
+    const listed = await deps.listStatusMessages(tenantId, bindingId, incidentId);
+    const rendered: OutboundMessage = statusMessage(msg, listed, statusPost.messageId) ?? msg;
     if (statusPost.messageId) {
-      await poster.update(target, statusPost.messageId, msg, link);
+      const postId = statusPost.messageId;
+      try {
+        await poster.update(target, postId, rendered, link);
+      } catch (err) {
+        const tooLong = err instanceof SlackApiError && err.code === 'msg_too_long';
+        if (!tooLong || !rendered.assessment) throw err;
+        // The status and its buttons matter most here; the dashboard still shows the finding.
+        await poster.update(target, postId, { ...rendered, assessment: undefined }, link);
+      }
       const advanced = await deps.advanceStatusPost(
         tenantId,
         surface,
@@ -63,7 +137,7 @@ async function applyToSurface(
     if (await deps.hasAmbiguousStatusPostCreation(tenantId, surface, bindingId, msg.id)) {
       throw new LifecycleProjectionBlockedError();
     }
-    const messageId = await poster.post(target, threadId, msg, link);
+    const messageId = await poster.post(target, threadId, rendered, link);
     const advanced = await deps.advanceStatusPost(
       tenantId,
       surface,
@@ -77,7 +151,7 @@ async function applyToSurface(
     return { operation: 'post', remoteMessageId: messageId };
   }
 
-  // System messages (degrade text/finding) and approvals are their own posts, never the working post.
+  // System messages and approvals never use the working post.
   if (msg.author !== 'agent' || msg.kind === 'approval') {
     // A postmortem draft is its own post carrying the postmortem deep link, never the incident one.
     if (msg.kind === 'postmortem') {
@@ -103,7 +177,7 @@ async function applyToSurface(
       return { operation: 'post', remoteMessageId };
     }
     // A degrade `finding` concludes a failed turn: drop any dangling "🔍 …" working post FIRST (delete +
-    // clear), then post the degrade note. clearWorkingPost removes the record, so the trailing system
+    // clear), then show the degrade note. clearWorkingPost removes the record, so the trailing system
     // `text` finds none and just posts. No misleading `silent` row is written to the hub.
     if (msg.kind === 'finding') {
       const dangling = await deps.getWorkingPost(tenantId, bindingId);
@@ -112,6 +186,17 @@ async function applyToSurface(
         await deps.clearWorkingPost(tenantId, bindingId);
       }
     }
+    const folded = await foldIntoStatusPost(
+      deps,
+      poster,
+      target,
+      surface,
+      bindingId,
+      bindingAssignmentVersion,
+      tenantId,
+      msg,
+    );
+    if (folded) return folded;
     // Attribute a human reply synced FROM THE DASHBOARD to Slack: resolve the author's label at
     // dispatch and stamp it transiently. Gated on dashboard origin so the "(via dashboard)" wording stays
     // accurate — a slack-origin reply (or a system degrade note) has no such label and posts unchanged.
@@ -153,6 +238,17 @@ async function applyToSurface(
       await deps.clearWorkingPost(tenantId, bindingId);
       return { operation: 'update', remoteMessageId: workingPost };
     } else {
+      const folded = await foldIntoStatusPost(
+        deps,
+        poster,
+        target,
+        surface,
+        bindingId,
+        bindingAssignmentVersion,
+        tenantId,
+        msg,
+      );
+      if (folded) return folded;
       const messageId = await poster.post(target, threadId, msg, link);
       return { operation: 'post', remoteMessageId: messageId };
     }

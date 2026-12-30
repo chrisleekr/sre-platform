@@ -3,7 +3,7 @@
 // so every mirrored message replies with thread_ts = the binding's thread id, in the binding's channel.
 // Managed Socket Mode inbound lands in apps/api. The fetch client here is injected for outbound tests.
 import { SLACK_API } from './slack-http';
-import { deepLink, escapeSlackText, findingLines, linkify, oneLine } from './slack-text';
+import { clip, deepLink, escapeSlackText, findingLines, linkify, oneLine } from './slack-text';
 import type { FetchLike, OutboundMessage, SurfacePoster, SurfaceTarget } from './types';
 
 export { slackChatGetPermalink, slackUsersInfoEmail } from './slack-identity';
@@ -11,6 +11,7 @@ export { slackChatGetPermalink, slackUsersInfoEmail } from './slack-identity';
 const SLACK_TEXT_MAX = 39000; // Slack caps message text near 40k chars; truncate so long briefs still send.
 const SLACK_SECTION_TEXT_MAX = 3000;
 const SLACK_TAKEAWAY_MAX = 360;
+const STATUS_LINE_MAX = 300;
 const SLACK_REQUEST_TIMEOUT_MS = 10_000;
 
 export const SLACK_LIFECYCLE_ACTION_PREFIX = 'incident_lifecycle:';
@@ -65,6 +66,14 @@ const isOpeningLifecycle = (msg: OutboundMessage): boolean =>
  * a cut entity degrades to literal text, never to live markup.
  */
 function render(msg: OutboundMessage, link?: string | null): string {
+  const { assessment, ...status } = msg;
+  if (assessment) {
+    const finding = render(assessment, link);
+    // The finding carries the one incident link, so the status line is rendered without it.
+    if (isOpeningLifecycle(msg)) return finding;
+    // Slack limits an edit's text, and a long reason would take the room the finding needs.
+    return `${render({ ...status, content: clip(status.content, STATUS_LINE_MAX) })}\n\n${finding}`;
+  }
   if (isOpeningLifecycle(msg)) {
     return link ? `Incident: ${incidentLink(link)}` : 'Incident opened.';
   }
@@ -236,6 +245,8 @@ function interactiveBlocks(
   const sections = splitSectionText(text).map((section) => ({
     type: 'section',
     text: { type: 'mrkdwn', text: section },
+    // Slack otherwise folds a long finding behind "See more".
+    ...(msg.assessment ? { expand: true } : {}),
   }));
 
   if (msg.kind === 'approval' && msg.approval) {

@@ -153,7 +153,7 @@ export interface IncidentFindingPayload {
   nextStep: string | null;
   /** Open checks named by the evidence reviewer for an unverified result; absent when none. */
   gaps?: string[];
-  /** The evidence review did not finish, so the result is withheld; absent otherwise. */
+  /** Only a notice: the evidence review did not finish, or a responder wrote during the run. */
   withheld?: true;
   /** Leading hypothesis, else the first standing one; a `trusted_assessment` sets it only when one is leading. */
   likelyCause?: string;

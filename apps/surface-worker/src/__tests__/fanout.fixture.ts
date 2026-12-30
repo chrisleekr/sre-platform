@@ -73,7 +73,10 @@ export function createFixture() {
 
   function baseDeps(over: Partial<FanoutDeps> = {}): FanoutDeps {
     const wp = wpStore();
-    const statusPosts = new Map<string, { messageId: string | null; version: number }>();
+    const statusPosts = new Map<
+      string,
+      { messageId: string | null; version: number; incidentId: string; assignmentVersion: number }
+    >();
     const statusKey = (tenantId: string, surface: string, incidentId: string) =>
       `${tenantId}:${surface}:${incidentId}`;
     return {
@@ -94,18 +97,26 @@ export function createFixture() {
         statusPosts.get(statusKey(tenantId, surface, incidentId)) ?? {
           messageId: null,
           version: 0,
+          incidentId: 'i1',
+          assignmentVersion: 0,
         },
+      listStatusMessages: async () => [],
       hasAmbiguousStatusPostCreation: async () => false,
       advanceStatusPost: async (
         tenantId,
         surface,
         bindingId,
-        _incidentId,
-        _assignmentVersion,
+        incidentId,
+        assignmentVersion,
         messageId,
         version,
       ) => {
-        statusPosts.set(statusKey(tenantId, surface, bindingId), { messageId, version });
+        statusPosts.set(statusKey(tenantId, surface, bindingId), {
+          messageId,
+          version,
+          incidentId,
+          assignmentVersion,
+        });
         return true;
       },
       getWorkingPost: wp.get,

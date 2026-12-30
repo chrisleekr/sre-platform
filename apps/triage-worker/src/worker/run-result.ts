@@ -125,7 +125,7 @@ export function incidentFindingPayload(
       ? { gaps: result.reviewGaps }
       : {}),
     ...(likelyCause ? { likelyCause } : {}),
-    ...(result.review?.status === 'failed' ? { withheld: true as const } : {}),
+    ...(result.review?.status === 'failed' || result.withdrawn ? { withheld: true as const } : {}),
     ...(result.links?.length ? { links: result.links } : {}),
     // The model is asked to say an episode repeats and often does not, so the surface says it.
     ...(result.review?.earlierEpisode === 'matched' && result.review.earlierEpisodeOf

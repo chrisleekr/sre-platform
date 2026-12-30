@@ -247,12 +247,19 @@ export async function getSurfaceStatusPostByBinding(
   tenantId: string,
   surface: Surface,
   bindingId: string,
-): Promise<{ messageId: string | null; version: number } | null> {
+): Promise<{
+  messageId: string | null;
+  version: number;
+  incidentId: string;
+  assignmentVersion: number;
+} | null> {
   return withTenant(db, tenantId, async (tx) => {
     const rows = await tx
       .select({
         messageId: surfaceBindings.statusMessageId,
         version: surfaceBindings.statusMessageVersion,
+        incidentId: surfaceBindings.incidentId,
+        assignmentVersion: surfaceBindings.assignmentVersion,
       })
       .from(surfaceBindings)
       .where(and(eq(surfaceBindings.surface, surface), eq(surfaceBindings.id, bindingId)))

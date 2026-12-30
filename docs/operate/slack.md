@@ -37,28 +37,38 @@ Slack gets what a responder needs to act. The dashboard gets everything.
 | Findings and conclusions | Individual evidence lookups |
 | Recommended actions and their decisions | Cases where the platform decided to stay silent |
 | Status changes | Routine provider observations |
+| Guides you asked for | Guides saved by the automatic review after an incident resolves |
 | Recovery conclusions | Relationship and cohort decisions |
 | Lifecycle updates on every thread in a causal response group | Intermediate recovery checks |
 
-A finding posts as one headline followed by short labelled sections, each present only when the finding has it. A blank line separates the headline and each section, so each one is easy to find.
+This split exists so that an incident channel stays readable. If you want the full audit trail, open
+the incident on the dashboard.
+
+## One status post per incident
+
+Each incident has one status post in its thread, edited in place. It opens as a link to the incident. When an automatic assessment finishes, its finding is edited into that post instead of arriving as a new reply. Later status changes edit the same post: the status line comes first and the finding stays below it.
+
+The post shows the newest trusted assessment, unless that one already has its own message in the thread. Until there is one, it shows the newest inconclusive or blocked result. A run that failed, used up its budget, or whose evidence review did not finish shows only when there is no other. A later run that does not replace the shown finding is recorded on the dashboard.
+
+Answers to your messages, recovery reports, approvals, postmortems, relationship notices and the budget pause notice keep their own messages. A finding also gets its own message when there is no status post to edit, or when Slack refuses the edit because the post was deleted or can no longer be changed. If a status change and the finding together are too long for one Slack message, the post shows the new status alone and the finding stays on the dashboard. Status-only source threads show the status line without findings.
+
+A finding is one headline followed by short labelled sections, each present only when the finding has it. A blank line separates the headline and each section, so each one is easy to find.
 
 | Section | What it says |
 | --- | --- |
+| 🔁 **Known repeat** | Shown first when a [short check](triage.md#repeat-and-simultaneous-alerts) matched this alert to an earlier incident and no full investigation ran. It gives the episode count in 30 days, or says the alert shares its cause with another assessed minutes earlier. The platform writes the whole line. |
 | ✅ **Cause** or 🤔 **Likely cause** | The leading hypothesis, or otherwise the first one not ruled out. A trusted conclusion shows ✅ **Cause** only for a leading hypothesis; every other finding reads 🤔 **Likely cause**, so the label itself says whether the cause is confirmed. An inconclusive finding always shows 🤔 **Likely cause**, with "Not confirmed yet." when no hypothesis is standing, either because none was found or because the evidence review withheld it. |
 | ⚠️ **Impact** | Who or what is affected. |
 | 🛠️ **Next step** or **Next steps** | The recommended action, or the next diagnostic step when no fix is supported yet. Numbered steps show one per line. |
 | ❓ **Open questions** | Up to three open checks named by the evidence review, one bullet each, showing only the question when the check is written as a question followed by a new sentence, and otherwise the whole check. The dashboard shows the exact check. A blocked finding shows the whole check, because it names the data no connected tool can read. |
 
-The headline has no prefix, except **Blocked** on a run that could not finish: it failed, used up its budget, or needed data no connected tool can read. An inconclusive finding, one the evidence review rejected, and one whose review did not complete all read 🤔 **Likely cause** and list their open questions. None of these is a conclusion; the dashboard shows up to five open checks.
+The headline has no prefix, except **Blocked** on a run that could not finish: it failed, used up its budget, or needed data no connected tool can read. An inconclusive finding and one the evidence review rejected read 🤔 **Likely cause** and list their open questions. One whose review did not complete reads the same but lists none. None of these is a conclusion; the dashboard shows up to five open checks.
 
 Commits and Argo CD applications that a finding names are linked to their provider pages. The
 platform builds these links from what your GitLab, GitHub, and Argo CD connectors returned, never
 from model text. An Argo CD link needs the connector's browser URL, or an https server URL. A
 commit the text does not mention is left out, because a run reads many commits; an Argo CD
 application the text does not mention is listed on a **Links** line.
-
-This split exists so that an incident channel stays readable. If you want the full audit trail, open
-the incident on the dashboard.
 
 ## Replying, mentioning, and approving
 

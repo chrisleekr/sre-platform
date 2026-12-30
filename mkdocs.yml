@@ -90,6 +90,7 @@ nav:
           - Dashboard: dashboard/overview.md
           - Incidents: dashboard/incidents.md
           - Signals: dashboard/signals.md
+          - Standing questions: dashboard/standing-questions.md
           - Incident workspace: dashboard/incident-workspace.md
       - Observe:
           - Infrastructure: dashboard/infrastructure.md

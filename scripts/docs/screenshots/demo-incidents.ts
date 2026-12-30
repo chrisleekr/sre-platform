@@ -15,6 +15,7 @@ import {
   withTenant,
 } from '../../../packages/db/src/index';
 import { and, eq, sql } from 'drizzle-orm';
+import type { InvestigationGap } from '../../../packages/contracts/src/index';
 import type { DemoSeedDeps } from './demo-environment';
 import { demoIncidentEvidence, seedEvidence, supportingEvidence } from './demo-evidence';
 
@@ -145,6 +146,20 @@ export async function seedLeadIncident(deps: DemoSeedDeps): Promise<string> {
     signalState: 'firing',
   });
 
+  const unknowns: InvestigationGap[] = [
+    {
+      question: 'Was the connection-pool ceiling raised in a separate config repository?',
+      category: 'observable',
+      evidenceKind: 'runtime_configuration',
+      attemptedEvidenceIds: [],
+    },
+    {
+      question: 'Should the rollback happen now or after the current checkout queue drains?',
+      category: 'operator_decision',
+      evidenceKind: null,
+      attemptedEvidenceIds: [],
+    },
+  ];
   const runId = crypto.randomUUID();
   const evidence = demoIncidentEvidence(openedAt);
   const evidenceIds = evidence.slice(0, 4).map((item) => item.id);
@@ -173,6 +188,7 @@ export async function seedLeadIncident(deps: DemoSeedDeps): Promise<string> {
         summary: 'Concurrency change exceeded the connection-pool ceiling.',
         confidence: 78,
         turnsUsed: 6,
+        unknowns,
       },
       startedAt: new Date(openedAt.getTime() + 1 * MINUTE),
       completedAt: new Date(openedAt.getTime() + 4 * MINUTE),
@@ -237,20 +253,7 @@ export async function seedLeadIncident(deps: DemoSeedDeps): Promise<string> {
             contradictingEvidenceIds: [evidenceIds[2]!],
           },
         ],
-        unknowns: [
-          {
-            question: 'Was the connection-pool ceiling raised in a separate config repository?',
-            category: 'observable',
-            evidenceKind: 'runtime_configuration',
-            attemptedEvidenceIds: [],
-          },
-          {
-            question: 'Should the rollback happen now or after the current checkout queue drains?',
-            category: 'operator_decision',
-            evidenceKind: null,
-            attemptedEvidenceIds: [],
-          },
-        ],
+        unknowns,
         assessmentUpdatedAt: new Date(openedAt.getTime() + 4 * MINUTE),
       })
       .where(eq(incidents.id, incidentId));

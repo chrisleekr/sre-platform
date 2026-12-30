@@ -1,6 +1,7 @@
 import type { SurfaceDeliveryOperation } from '@sre/db';
 import type { HubMessage } from '@sre/hub';
-import type { FanoutDeps, SurfaceLock, ThreadBinding } from './fanout-contracts';
+import type { OutboundMessage } from '@sre/surfaces';
+import type { DeliveredMessage, FanoutDeps, SurfaceLock, ThreadBinding } from './fanout-contracts';
 
 const MEMO_MAX_ENTRIES = 10_000;
 
@@ -62,13 +63,59 @@ export function activityLine(msg: HubMessage): string {
   return `🔍 ${msg.content}`; // a text narration line is already concise
 }
 
+/** A finding from an automatic assessment, which belongs in the status post and not in a reply. */
+export function isAssessmentFinding(msg: HubMessage): boolean {
+  return (
+    msg.kind === 'finding' &&
+    !msg.recovery &&
+    /^(triage|signal|relation)-assessment:/.test(msg.originMessageId ?? '')
+  );
+}
+
+const hasResult = ({ finding }: HubMessage): boolean =>
+  !finding?.withheld &&
+  // Includes an assessment that could not be promoted, which only says so.
+  finding?.outcome !== 'failed' &&
+  finding?.promotionReason !== 'investigation_failed' &&
+  finding?.promotionReason !== 'budget_exhausted';
+
+/**
+ * The status post's content: the newest lifecycle message with the finding it should show. The incident
+ * keeps its trusted assessment when a later run is rejected, fails or is withheld, so the post does
+ * too. A finding that already has its own post is left out, so it is not shown twice. Null when there
+ * is no lifecycle message to render.
+ */
+export function statusMessage(
+  msg: HubMessage,
+  listed: DeliveredMessage[],
+  statusPostId: string | null,
+): OutboundMessage | null {
+  const all = listed.some((m) => m.id === msg.id)
+    ? listed
+    : [{ ...msg, remoteMessageId: null }, ...listed].sort((a, b) =>
+        b.createdAt.localeCompare(a.createdAt),
+      );
+  const [lifecycle] = all
+    .filter((m) => m.kind === 'lifecycle')
+    .sort((a, b) => (b.lifecycleVersion ?? -1) - (a.lifecycleVersion ?? -1));
+  if (!lifecycle) return null;
+  const findings = all.filter(isAssessmentFinding);
+  const assessment =
+    findings.find((m) => m.finding?.promotion === 'trusted_assessment') ??
+    findings.find(hasResult) ??
+    findings[0];
+  // Chosen before this check, so a weaker result never stands in for a better one posted on its own.
+  const hasOwnPost = assessment?.remoteMessageId && assessment.remoteMessageId !== statusPostId;
+  return assessment && !hasOwnPost ? { ...lifecycle, assessment } : lifecycle;
+}
+
 /**
  * Project one hub message onto ONE bound conversation. The engine writes
  * only the hub; this adapter maintains a single MUTABLE "working post" per turn (
  *): agent `text`/`tool_step` create-or-update a short activity post; agent `reply`/`finding`
  * fold it into the terminal answer (+ dashboard link) and clear it; agent `silent` deletes it.
  * System-authored messages (degrade brief) and `approval` post normally, never through the working
- * post. EVERY post threads under the delivery's binding — the conversation selected when it committed.
+ * post, except an assessment finding, which is edited into the status post. EVERY post threads under the delivery's binding, the conversation selected when it committed.
  * Nothing here opens a thread: the thread already exists (it is the alert), and the binding was written
  * with the incident. Returns the operation needed for the durable delivery receipt.
  */
