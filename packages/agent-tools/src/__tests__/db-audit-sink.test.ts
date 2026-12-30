@@ -1,7 +1,8 @@
 // Live-infra test (mirrors knowledge-repo.test.ts / incident-repo.test.ts): the admin (superuser)
 // role seeds the control-plane tenant + incident and cleans up; the sink runs as app_user so FORCE
 // ROW LEVEL SECURITY binds. Proves the DB-backed audit sink persists an unredacted, tenant-scoped row,
-// that RLS isolates reads bidirectionally, and that the WITH CHECK policy rejects a forged insert.
+// that RLS isolates reads bidirectionally, that the WITH CHECK policy rejects a forged insert, and that
+// a log tail cut inside a surrogate pair is still stored, because jsonb rejects half of a pair.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
@@ -14,7 +15,10 @@ import {
   withTenant,
   type DbHandle,
 } from '@sre/db';
+import { makeArgoCdConnector } from '@sre/connectors';
+import { connectorTools } from '../connector-tools';
 import { makeDbAuditSink } from '../db-audit-sink';
+import { runTool } from '../dispatch';
 
 const ADMIN_URL = process.env.DATABASE_URL ?? 'postgres://sre:sre@localhost:5432/sre_platform';
 const APP_URL =
@@ -133,5 +137,56 @@ describe('makeDbAuditSink persistence + RLS', () => {
         }),
       ),
     ).rejects.toThrow();
+  });
+
+  it('stores a log tail whose cut lands inside a character', async () => {
+    // jsonb rejects a lone surrogate, so a split character would fail the write and lose the result.
+    const kept = 'x'.repeat(64 * 1024 - 1);
+    const fetchImpl = (async (url: string | URL | Request) =>
+      new URL(String(url)).pathname.endsWith('/logs')
+        ? new Response(JSON.stringify({ result: { content: `😀${kept}` } }))
+        : Response.json({
+            metadata: { name: 'api', namespace: 'argocd', uid: 'uid-api' },
+            spec: { project: 'default' },
+            status: {},
+          })) as typeof fetch;
+    const connector = makeArgoCdConnector(
+      {
+        id: randomUUID(),
+        name: 'Argo CD',
+        tenantId: tenantA,
+        type: 'argocd',
+        settings: {
+          account: 'sre-platform',
+          baseUrl: 'https://argocd.example.com',
+          applicationsInAnyNamespace: false,
+          applications: [{ project: 'default', name: 'api' }],
+        },
+        getCredential: async () => 'token-abc',
+      },
+      fetchImpl,
+      async () => ['93.184.216.34'],
+    );
+    const tool = connectorTools(connector).find((t) => t.name.endsWith('get_application_logs'))!;
+
+    const result = await runTool(
+      tool,
+      {
+        tenantId: tenantA,
+        incidentId: incidentA,
+        service: 'checkout',
+        resolveConnectors: async () => [connector],
+        audit: makeDbAuditSink({ db: app.db }),
+      },
+      { name: 'api' },
+    );
+
+    const [row] = await withTenant(app.db, tenantA, (tx) =>
+      tx
+        .select()
+        .from(agentToolCalls)
+        .where(sql`id = ${result.evidenceId}`),
+    );
+    expect((row!.output as { log: string }).log === kept).toBe(true);
   });
 });

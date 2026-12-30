@@ -22,7 +22,8 @@ import { buildGetUrl, ghGet } from './source-code';
 /** Keep the last `max` characters; a log can be MB and triage needs the failing tail. */
 function clampTail(text: string, max: number): { truncated: boolean; body: string } {
   if (text.length <= max) return { truncated: false, body: text };
-  return { truncated: true, body: text.slice(text.length - max) };
+  // Postgres jsonb rejects a lone surrogate, so a pair split by the cut is dropped.
+  return { truncated: true, body: text.slice(text.length - max).replace(/^[\uDC00-\uDFFF]/u, '') };
 }
 
 /**

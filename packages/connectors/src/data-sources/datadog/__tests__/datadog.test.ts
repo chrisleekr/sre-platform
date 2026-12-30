@@ -299,6 +299,18 @@ describe('fetchTriageContext', () => {
       { at: '2026-07-01T00:00:00Z', status: 'error', service: 'api', message: 'boom' },
     ]);
   });
+
+  test('drops a character the message cut would split', async () => {
+    const kept = 'x'.repeat(499);
+    const { impl } = fakeFetch(() => ({
+      json: { data: [{ attributes: { message: `${kept}😀` } }] },
+    }));
+    const ctx = await makeDatadogConnector(cfg(), impl).fetchTriageContext({
+      service: 'api',
+      windowMinutes: 30,
+    });
+    expect((ctx.data as { errorLogs: unknown[] }).errorLogs).toMatchObject([{ message: kept }]);
+  });
 });
 
 describe('snapshot', () => {

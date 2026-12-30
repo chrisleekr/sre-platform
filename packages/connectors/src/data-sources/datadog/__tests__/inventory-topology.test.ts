@@ -150,3 +150,11 @@ test.each([0, 'invalid', Number.MAX_SAFE_INTEGER])(
     });
   },
 );
+
+test('a long monitor name drops a character the length bound would split', async () => {
+  const kept = 'x'.repeat(511);
+  const result = await datadogInventoryCollection('dd', 'monitors', async () => [
+    { id: 1, name: `${kept}😀`, tags: [] },
+  ]);
+  expect(result.entities.map((entity) => entity.name)).toEqual([kept]);
+});

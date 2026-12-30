@@ -403,6 +403,15 @@ describe('get_application_logs', () => {
     expect(out.log.length).toBe(64 * 1024);
   });
 
+  test('drops a character the tail cut would split', async () => {
+    const kept = 'x'.repeat(64 * 1024 - 1);
+    const { impl } = scopedFetch({ text: `{"result":{"content":"😀${kept}"}}` });
+    const out = (await toolNamed(apiConn(impl), 'get_application_logs').run({ name: 'api' })) as {
+      log: string;
+    };
+    expect(out.log === kept).toBe(true);
+  });
+
   test('cancels an oversized unknown-length log stream before materializing it', async () => {
     let cancelled = false;
     const chunk = new Uint8Array(1100 * 1024).fill(120);
