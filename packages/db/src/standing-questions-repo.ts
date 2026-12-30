@@ -78,6 +78,9 @@ export async function listStandingQuestions(
           isNotNull(investigationRuns.completedAt),
           gte(investigationRuns.startedAt, new Date(Date.now() - sinceDays * 86_400_000)),
           sql`${investigationRuns.result}->'review'->>'status' is distinct from 'failed'`,
+          // A cohort comparison is stored as a reassessment but asks nothing, so it records no list. An
+          // investigation with nothing to ask records an empty one.
+          sql`jsonb_typeof(${investigationRuns.result}->'unknowns') = 'array'`,
         ),
       )
       .orderBy(monitorKey, desc(investigationRuns.completedAt), desc(investigationRuns.id)),

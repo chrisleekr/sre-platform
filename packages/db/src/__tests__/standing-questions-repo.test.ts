@@ -85,6 +85,10 @@ test('lists the latest human questions per monitor, most investigated first', as
   // None of these newer or older runs may count or replace the latest one.
   await seedRun('often', 30, { unknowns: [ask('Withheld?')], review: { status: 'failed' } });
   await seedRun('often', 20, { unknowns: [ask('Denied?')] }, true);
+  await seedRun('often', 10, { summary: 'Compared 2 incidents.', decisions: 1 }, false, {
+    operation: 'reassess',
+    outcome: 'conclusive',
+  });
   await seedRun('often', 15 * 24 * 60, { unknowns: [ask('Too old?')] });
   await seedRun('once', 50, { unknowns: [ask('Who owns it?')] });
   // The latest run asks a person nothing, so the older question is settled.

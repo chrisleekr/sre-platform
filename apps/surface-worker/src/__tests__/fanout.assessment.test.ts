@@ -117,6 +117,7 @@ describe('assessment findings on the status post', () => {
     { withheld: true as const },
     { promotionReason: 'investigation_failed' as const },
     { promotionReason: 'budget_exhausted' as const },
+    { promotionReason: 'stale_evidence' as const, outcome: 'failed' as const },
   ])('a later result %o does not erase an earlier good finding', async (payload) => {
     const t = thread();
     await t.send(lifecycle(0, 'open'));
@@ -251,6 +252,20 @@ describe('assessment findings on the status post', () => {
 
     expect(t.updates.at(-1)).toMatchObject({ id: 'ts1', msg: { id: 'lifecycle-0' } });
     expect(t.shown()).toBeUndefined();
+    expect(t.posts.map((p) => p.msg.id)).toEqual(['lifecycle-0', 'new']);
+  });
+
+  test('a finding too long to edit in is still posted when clearing the old one fails', async () => {
+    const t = thread();
+    await t.send(lifecycle(0, 'open'));
+    await t.send(finding('old'));
+    t.poster.update = async (_target, _id, msg) => {
+      if ((msg as OutboundMessage).assessment)
+        throw new SlackApiError('rejected', 'msg_too_long', 'msg_too_long');
+      throw new SlackApiError('uncertain', 'http_failure', 'timeout');
+    };
+    await t.send(finding('new'));
+
     expect(t.posts.map((p) => p.msg.id)).toEqual(['lifecycle-0', 'new']);
   });
 

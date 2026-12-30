@@ -74,6 +74,8 @@ export function isAssessmentFinding(msg: HubMessage): boolean {
 
 const hasResult = ({ finding }: HubMessage): boolean =>
   !finding?.withheld &&
+  // Includes an assessment that could not be promoted, which only says so.
+  finding?.outcome !== 'failed' &&
   finding?.promotionReason !== 'investigation_failed' &&
   finding?.promotionReason !== 'budget_exhausted';
 

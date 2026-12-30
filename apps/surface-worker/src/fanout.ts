@@ -72,8 +72,9 @@ async function foldIntoStatusPost(
     if (chosen)
       await poster
         .update(target, statusPost.messageId, { ...combined, assessment: undefined }, link)
-        .catch((refused: unknown) => {
-          if (!isUneditable(refused)) throw refused;
+        .catch((failed: unknown) => {
+          // Any other failure leaves the older finding up, which is better than losing this one.
+          if (failed instanceof SlackApiError && failed.certainty === 'retryable') throw failed;
         });
     return null;
   }

@@ -239,6 +239,8 @@ describe('TriageWorker resume dispositions', () => {
     const notice = history.find((message) => message.finding);
     expect(notice?.content).toContain('New responder context');
     expect(notice?.finding).not.toHaveProperty('repeatOf');
+    // So the Slack status post keeps an earlier useful finding instead of this notice.
+    expect(notice?.finding).toMatchObject({ withheld: true });
     const [run] = await __fixture.admin.db
       .select({ result: investigationRuns.result })
       .from(investigationRuns)
