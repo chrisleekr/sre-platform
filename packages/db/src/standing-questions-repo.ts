@@ -35,14 +35,15 @@ export async function listStandingQuestions(
   options: { sinceDays?: number; limit?: number } = {},
 ): Promise<StandingQuestions[]> {
   const { sinceDays = 14, limit = 50 } = options;
+  const monitorKey = sql<string>`monitor.key`;
   const rows = await withTenant(db, tenantId, (tx) =>
     tx
-      .selectDistinctOn([investigationRuns.triggerMonitorKey], {
-        monitorKey: investigationRuns.triggerMonitorKey,
+      .selectDistinctOn([monitorKey], {
+        monitorKey,
         incidentId: incidents.id,
         incidentTitle: incidents.title,
         // Window functions run before DISTINCT ON, so this counts the whole group.
-        investigations: sql<number>`(count(*) over (partition by ${investigationRuns.triggerMonitorKey}))::int`,
+        investigations: sql<number>`(count(*) over (partition by ${monitorKey}))::int`,
         lastInvestigatedAt: investigationRuns.completedAt,
         unknowns: sql<unknown>`${investigationRuns.result}->'unknowns'`,
       })
@@ -54,9 +55,18 @@ export async function listStandingQuestions(
           eq(incidents.id, investigationRuns.incidentId),
         ),
       )
+      // A run on several alerts answers for each of them. Rows written before the array existed hold
+      // only the single key.
+      .innerJoin(
+        sql`lateral unnest(case when cardinality(${investigationRuns.triggerMonitorKeys}) > 0
+          then ${investigationRuns.triggerMonitorKeys}
+          else array[${investigationRuns.triggerMonitorKey}] end) as monitor(key)`,
+        isNotNull(monitorKey),
+      )
       .where(
         and(
-          eq(investigationRuns.operation, 'investigate'),
+          // A returning alert on an open incident is investigated again as a reassessment.
+          inArray(investigationRuns.operation, ['investigate', 'reassess']),
           eq(investigationRuns.admissionDenied, false),
           // A failed run records no questions, so it must not hide the ones before it.
           inArray(investigationRuns.outcome, [
@@ -65,29 +75,23 @@ export async function listStandingQuestions(
             'blocked_missing_capability',
           ]),
           isNotNull(investigationRuns.completedAt),
-          isNotNull(investigationRuns.triggerMonitorKey),
           gte(investigationRuns.startedAt, new Date(Date.now() - sinceDays * 86_400_000)),
           sql`${investigationRuns.result}->'review'->>'status' is distinct from 'failed'`,
         ),
       )
-      .orderBy(
-        investigationRuns.triggerMonitorKey,
-        desc(investigationRuns.completedAt),
-        desc(investigationRuns.id),
-      ),
+      .orderBy(monitorKey, desc(investigationRuns.completedAt), desc(investigationRuns.id)),
   );
   // The limit applies after filtering, so alerts with nothing to ask do not use up rows.
   return rows
-    .flatMap(({ unknowns, monitorKey, lastInvestigatedAt, ...row }) => {
+    .flatMap(({ unknowns, lastInvestigatedAt, ...row }) => {
       const questions = (Array.isArray(unknowns) ? (unknowns as InvestigationGap[]) : [])
         .filter((gap) => HUMAN_CATEGORIES.has(gap.category))
         .map(({ question, category }) => ({ question, category }));
-      // The query excludes null keys and completion times; the column types do not say so.
+      // The query excludes null completion times; the column type does not say so.
       return questions.length > 0
         ? [
             {
               ...row,
-              monitorKey: monitorKey!,
               lastInvestigatedAt: lastInvestigatedAt!,
               questions,
             },

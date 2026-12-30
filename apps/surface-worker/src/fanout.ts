@@ -1,5 +1,11 @@
 import { SURFACE_MIRRORED_KINDS, incidentUrl, postmortemUrl, type HubMessage } from '@sre/hub';
-import { SlackApiError, type Surface, type SurfacePoster, type SurfaceTarget } from '@sre/surfaces';
+import {
+  SlackApiError,
+  type OutboundMessage,
+  type Surface,
+  type SurfacePoster,
+  type SurfaceTarget,
+} from '@sre/surfaces';
 import type {
   DeliveryTarget,
   FanoutDeps,
@@ -90,9 +96,17 @@ async function applyToSurface(
     }
     const link = incidentUrl(deps.dashboardBaseUrl, incidentId);
     const listed = await deps.listStatusMessages(tenantId, bindingId, incidentId);
-    const rendered = statusMessage(msg, listed, statusPost.messageId) ?? msg;
+    const rendered: OutboundMessage = statusMessage(msg, listed, statusPost.messageId) ?? msg;
     if (statusPost.messageId) {
-      await poster.update(target, statusPost.messageId, rendered, link);
+      const postId = statusPost.messageId;
+      try {
+        await poster.update(target, postId, rendered, link);
+      } catch (err) {
+        const tooLong = err instanceof SlackApiError && err.code === 'msg_too_long';
+        if (!tooLong || !rendered.assessment) throw err;
+        // The status and its buttons matter most here; the dashboard still shows the finding.
+        await poster.update(target, postId, { ...rendered, assessment: undefined }, link);
+      }
       const advanced = await deps.advanceStatusPost(
         tenantId,
         surface,

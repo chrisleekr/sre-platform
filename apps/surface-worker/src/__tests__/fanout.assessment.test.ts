@@ -219,6 +219,24 @@ describe('assessment findings on the status post', () => {
     },
   );
 
+  test('a status change still lands when the finding makes the edit too long', async () => {
+    const t = thread();
+    await t.send(lifecycle(0, 'open'));
+    await t.send(finding('f1'));
+    const update = t.poster.update;
+    t.poster.update = async (target, id, msg, link) => {
+      if ((msg as OutboundMessage).assessment)
+        throw new SlackApiError('rejected', 'msg_too_long', 'msg_too_long');
+      return update(target, id, msg, link);
+    };
+    await t.send(lifecycle(1, 'resolved'));
+
+    expect(t.updates.at(-1)).toMatchObject({ id: 'ts1', msg: { id: 'lifecycle-1' } });
+    expect(t.shown()).toBeUndefined();
+    expect(t.advance).toHaveBeenLastCalledWith('t1', 'slack', 'binding-1', 'i1', 0, 'ts1', 1);
+    expect(t.posts).toHaveLength(1);
+  });
+
   test('a rate-limited edit is retried, never posted', async () => {
     const scheduleDeliveryRetry = vi.fn(async () => true);
     const t = thread({ scheduleDeliveryRetry });

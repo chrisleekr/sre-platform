@@ -434,9 +434,16 @@ export async function listBindingStatusMessages(
 ): Promise<
   Array<{ message: typeof incidentMessages.$inferSelect; remoteMessageId: string | null }>
 > {
-  return withTenant(db, tenantId, (tx) =>
-    tx
-      .select({ message: incidentMessages, remoteMessageId: surfaceDeliveries.remoteMessageId })
+  return withTenant(db, tenantId, (tx) => {
+    // Limited per group, so many results of one sort cannot push out the status or trusted finding.
+    const ranked = tx
+      .select({
+        id: surfaceDeliveries.id,
+        rank: sql<number>`row_number() over (
+          partition by ${incidentMessages.kind}, ${incidentMessages.finding}->>'promotion'
+          order by ${incidentMessages.createdAt} desc, ${incidentMessages.id} desc
+        )`.as('rank'),
+      })
       .from(surfaceDeliveries)
       .innerJoin(incidentMessages, eq(incidentMessages.id, surfaceDeliveries.messageId))
       .where(
@@ -448,9 +455,15 @@ export async function listBindingStatusMessages(
           ne(surfaceDeliveries.state, 'skipped'),
         ),
       )
-      .orderBy(desc(incidentMessages.createdAt), desc(incidentMessages.id))
-      .limit(50),
-  );
+      .as('ranked');
+    return tx
+      .select({ message: incidentMessages, remoteMessageId: surfaceDeliveries.remoteMessageId })
+      .from(ranked)
+      .innerJoin(surfaceDeliveries, eq(surfaceDeliveries.id, ranked.id))
+      .innerJoin(incidentMessages, eq(incidentMessages.id, surfaceDeliveries.messageId))
+      .where(lte(ranked.rank, 20))
+      .orderBy(desc(incidentMessages.createdAt), desc(incidentMessages.id));
+  });
 }
 
 export * from './surface-delivery-repo/system';

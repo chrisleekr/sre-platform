@@ -36,7 +36,7 @@ describe('StandingQuestionsPanel', () => {
 
     const link = screen.getByRole('link', { name: 'Checkout latency is high' });
     expect(link.getAttribute('href')).toBe('/w/incidents/incident-1');
-    expect(screen.getByText(/Asked in 73 investigations/)).toBeDefined();
+    expect(screen.getByText(/Investigated 73 times/)).toBeDefined();
     expect(screen.getByText('Who owns the backup job?')).toBeDefined();
     expect(screen.getByText('Decision needed')).toBeDefined();
   });

@@ -39,8 +39,8 @@ export function StandingQuestionsPanel() {
                 </Link>
               </h2>
               <p className="mt-1 text-xs text-ink-muted">
-                Asked in {item.investigations}{' '}
-                {item.investigations === 1 ? 'investigation' : 'investigations'} · Last investigated{' '}
+                Investigated {item.investigations} {item.investigations === 1 ? 'time' : 'times'} ·
+                Last investigated{' '}
                 <time
                   dateTime={item.lastInvestigatedAt}
                   title={formatAbsoluteTime(item.lastInvestigatedAt)}

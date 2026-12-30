@@ -2,7 +2,6 @@ import { and, cosineDistance, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from './client';
 import type { Embedder } from './embedder';
 import { withTenant, type Tx } from './rls';
-import { CONFIRMED_BASIS, identifierTokens, restatesFact } from './knowledge-fact-match';
 import { activeResponderTx } from './membership-repo';
 import { humanMessageFenceMatchesTx } from './incident-repo/investigation';
 import { lockIncidentWorkTx } from './incident-relation-repo/core';
@@ -240,21 +239,13 @@ async function upsertChunkTx(
   return { id: inserted!.id };
 }
 
-function nearestFactsTx(tx: Tx, embedding: number[]) {
-  const distance = cosineDistance(knowledgeChunks.embedding, embedding);
-  const { id, title, content, embedding: stored } = knowledgeChunks;
-  return tx
-    .select({ id, title, content, embedding: stored })
-    .from(knowledgeChunks)
-    .where(and(eq(knowledgeChunks.category, 'fact'), sql`${distance} <= 0.1`))
-    .orderBy(distance)
-    .limit(3);
-}
-
 export type LearningBasis = 'observed' | 'responder' | 'hypothesis';
 
+// Matches the single basis line recordLearning writes after the statement.
+const CONFIRMED_BASIS = /\nBasis: (?:observed|responder)(?:;|$)/;
+
 export interface LearningInput {
-  /** Primary merge key: one 'fact' record per topic, compared case- and whitespace-insensitively. */
+  /** Merge key: one 'fact' record per topic, compared case- and whitespace-insensitively. */
   topic: string;
   statement: string;
   basis: LearningBasis;
@@ -264,8 +255,8 @@ export interface LearningInput {
 }
 
 /**
- * Records a learning on its topic's 'fact' chunk or one it restates; newer wins, but a hypothesis
- * never replaces a confirmed fact ('kept').
+ * Records one durable learning as the 'fact' chunk for its topic; a newer statement replaces the older,
+ * but a hypothesis never replaces a confirmed fact ('kept').
  *
  * @param db - Database connection used for the operation.
  * @param embedder - Embedding provider used for semantic retrieval.
@@ -292,39 +283,20 @@ export async function recordLearning(
   // The topic leads the embedded text so it survives the embedder's input truncation.
   const [embedding] = await embedder.embed([`${topic}: ${content}`]);
   return withTenant(db, tenantId, async (tx) => {
-    // A restatement can land on another topic's row, so writers are serialized per tenant.
+    // Serializes writers of one topic so two concurrent runs cannot both insert it.
     await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`learning:${tenantId}`}, 0))`,
+      sql`select pg_advisory_xact_lock(hashtextextended(${`learning:${tenantId}:${key}`}, 0))`,
     );
-    const [sameTopic] = await tx
+    const [existing] = await tx
       .select({ id: knowledgeChunks.id, content: knowledgeChunks.content })
       .from(knowledgeChunks)
       .where(
         and(eq(knowledgeChunks.category, 'fact'), sql`lower(${knowledgeChunks.title}) = ${key}`),
       )
       .limit(1);
-    let restated: Awaited<ReturnType<typeof nearestFactsTx>>[number] | undefined;
-    if (!sameTopic) {
-      const near = await nearestFactsTx(tx, embedding!);
-      // The topic is checked too, because the subject is often named only there.
-      restated = near.find((row) => {
-        const known = `${row.title}: ${row.content}`;
-        return restatesFact(content, known) && restatesFact(`${topic}: ${content}`, known);
-      });
-    }
-    const existing = sameTopic ?? restated;
     // A guess never overwrites what was seen or stated by a responder.
     if (input.basis === 'hypothesis' && existing && CONFIRMED_BASIS.test(existing.content))
       return { id: existing.id, action: 'kept' as const };
-    // A restatement that drops an identifier says less, so it only adds provenance.
-    const fresh = identifierTokens(content);
-    const thinner =
-      restated &&
-      // A confirmed statement still replaces a guess, however much the guess says.
-      (input.basis === 'hypothesis' || CONFIRMED_BASIS.test(restated.content)) &&
-      [...identifierTokens(restated.content)].some((token) => !fresh.has(token))
-        ? restated
-        : undefined;
     // Same writer as a runbook refine: provenance is appended and occurrence_count grows only for a
     // new incident.
     const saved = await upsertChunkTx(
@@ -332,12 +304,12 @@ export async function recordLearning(
       tenantId,
       {
         id: existing?.id,
-        title: restated ? restated.title : topic,
-        content: thinner?.content ?? content,
+        title: topic,
+        content,
         category: 'fact',
         sourceIncidentId: input.sourceIncidentId,
       },
-      thinner?.embedding ?? embedding!,
+      embedding!,
     );
     return { id: saved.id, action: existing ? 'updated' : 'created' };
   });

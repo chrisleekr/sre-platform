@@ -46,6 +46,7 @@ async function seedRun(
   minutesAgo: number,
   result: Record<string, unknown>,
   admissionDenied = false,
+  extra: Partial<typeof investigationRuns.$inferInsert> = {},
 ): Promise<string> {
   const incident = await createIncident(app.db, tenantA, {
     fingerprint: `standing-${randomUUID()}`,
@@ -65,6 +66,7 @@ async function seedRun(
     result,
     startedAt: at,
     completedAt: at,
+    ...extra,
   });
   return incident.id;
 }
@@ -104,4 +106,23 @@ test('lists the latest human questions per monitor, most investigated first', as
   ]);
   expect(await listStandingQuestions(app.db, tenantA, { limit: 1 })).toHaveLength(1);
   expect(await listStandingQuestions(app.db, tenantB)).toEqual([]);
+});
+
+test('a reassessment of several alerts counts for each and replaces their older questions', async () => {
+  await seedRun('pair-a', 60, { unknowns: [ask('Old?')] });
+  await seedRun('pair', 5, { unknowns: [ask('New?')] }, false, {
+    operation: 'reassess',
+    triggerMonitorKey: null,
+    triggerMonitorKeys: ['pair-a', 'pair-b'],
+  });
+
+  const items = await listStandingQuestions(app.db, tenantA);
+  const pair = items.filter((item) => item.monitorKey.startsWith('pair'));
+
+  expect(
+    pair.map((item) => [item.monitorKey, item.investigations, item.questions[0]!.question]).sort(),
+  ).toEqual([
+    ['pair-a', 2, 'New?'],
+    ['pair-b', 1, 'New?'],
+  ]);
 });

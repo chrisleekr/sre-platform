@@ -50,7 +50,7 @@ Each incident has one status post in its thread, edited in place. It opens as a 
 
 The post shows the newest trusted assessment, unless that one already has its own message in the thread. Until there is one, it shows the newest inconclusive or blocked result. A run that failed, used up its budget, or whose evidence review did not finish shows only when there is no other. A later run that does not replace the shown finding is recorded on the dashboard.
 
-Answers to your messages, recovery reports, approvals, postmortems, relationship notices and the budget pause notice keep their own messages. A finding also gets its own message when there is no status post to edit, or when Slack refuses the edit because the post was deleted or can no longer be changed. Status-only source threads show the status line without findings.
+Answers to your messages, recovery reports, approvals, postmortems, relationship notices and the budget pause notice keep their own messages. A finding also gets its own message when there is no status post to edit, or when Slack refuses the edit because the post was deleted or can no longer be changed. If a status change and the finding together are too long for one Slack message, the post shows the new status alone and the finding stays on the dashboard. Status-only source threads show the status line without findings.
 
 A finding is one headline followed by short labelled sections, each present only when the finding has it. A blank line separates the headline and each section, so each one is easy to find.
 
