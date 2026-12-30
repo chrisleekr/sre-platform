@@ -214,6 +214,23 @@ test('reads subsequent bounded line windows instead of making content after the 
   });
 });
 
+test('drops a character the excerpt bound would split', async () => {
+  const kept = 'x'.repeat(16_383);
+  const fixture = setup();
+  fixture.read.mockResolvedValue({
+    path: input.path,
+    revision,
+    providerUrl: 'https://git.example/file',
+    text: `${kept}😀`,
+  });
+  const result = await readTopologySourceFile(
+    { db: {} as Db, tenantId: 'tenant', resolveConnectors: fixture.ctx.resolveConnectors },
+    input,
+  );
+  expect(result.file!.excerpt === kept).toBe(true);
+  expect(result.file!.truncated).toBe(true);
+});
+
 test('a broader topology association cannot bypass a narrower admitted catalog component', async () => {
   const fixture = setup();
   fixture.resolveRepository.mockResolvedValue({ repositoryId: '42', pathPrefix: 'apps/worker' });
