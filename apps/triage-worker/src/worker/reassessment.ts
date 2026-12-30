@@ -149,7 +149,7 @@ export class ReassessmentHandler {
             }),
           );
         }
-        toolRuntime = await this.runtime.tools(job.tenantId, incident, { signal: ctx.signal });
+        toolRuntime = await this.runtime.tools(job.tenantId, incident, ctx);
       } catch (error) {
         const completed = await this.disposition.failRun(
           job.tenantId,

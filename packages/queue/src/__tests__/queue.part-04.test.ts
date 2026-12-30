@@ -119,8 +119,10 @@ describe('per-attempt processing deadline', () => {
     const { queue, deadStream, onStuck } = await makeDeadlineQueue();
     const jobId = await queue.enqueue({ tenantId: __fixture.tenant, type, payload: {} });
     let runs = 0;
+    const remainingMs: number[] = [];
     const handler: JobHandler = async (_job, ctx) => {
       runs += 1;
+      remainingMs.push(ctx.deadlineAt! - Date.now());
       await new Promise<void>((resolve) => {
         if (ctx.signal.aborted) {
           resolve();
@@ -140,6 +142,11 @@ describe('per-attempt processing deadline', () => {
     row = (await __fixture.db.db.select().from(jobs).where(eq(jobs.id, jobId)))[0]!;
     expect(row.status).toBe('dead');
     expect(await __fixture.redis.xlen(deadStream)).toBe(1);
+    // The handler is told the same end time the signal enforces.
+    for (const left of remainingMs) {
+      expect(left).toBeGreaterThan(0);
+      expect(left).toBeLessThanOrEqual(150);
+    }
     expect(runs).toBe(2);
     expect(onStuck).not.toHaveBeenCalled();
   });

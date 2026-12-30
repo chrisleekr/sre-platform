@@ -228,7 +228,7 @@ describe('generic incident evidence closure', () => {
 
     expect(turn).toBe(3);
     expect(rendered.find((item) => item.id === 'draft')?.content).toContain(
-      'machine-checkable questions',
+      'questions an available tool can still answer',
     );
     expect(rendered.find((item) => item.id === 'size-search')?.content).toContain(sizeEvidenceId);
     expect(rendered.find((item) => item.id === 'job-search')?.content).toContain(jobEvidenceId);

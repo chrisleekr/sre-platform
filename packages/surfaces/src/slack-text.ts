@@ -22,6 +22,7 @@ export const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim(
 
 // Shared by findingLines and linkify so a label can never drift from what linkify protects.
 const LABEL = {
+  repeat: '🔁 *Known repeat:*',
   cause: '✅ *Cause:*',
   likelyCause: '🤔 *Likely cause:*',
   impact: '⚠️ *Impact:*',
@@ -30,9 +31,11 @@ const LABEL = {
   openQuestions: '❓ *Open questions:*',
 };
 const BLOCKED_PREFIX = '🤖 Blocked: ';
+const escapeLabel = (label: string): string => label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// The repeat line is platform text to its end, so the whole line is protected, not only its label.
 const CODE_OWNED = new RegExp(
-  `<[^<>\\n]*>|^(?:${BLOCKED_PREFIX}|(?:${Object.values(LABEL)
-    .map((label) => label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  `<[^<>\\n]*>|^(?:${BLOCKED_PREFIX}|${escapeLabel(LABEL.repeat)} .*|(?:${Object.values(LABEL)
+    .map(escapeLabel)
     .join('|')})(?: |$))`,
   'gm',
 );
@@ -45,7 +48,7 @@ const GAP_MAX = 240;
 const LINKS_MAX = 4;
 
 /** Flattens model text to one line and cuts it at a word boundary. */
-function clip(text: string, max: number): string {
+export function clip(text: string, max: number): string {
   const line = oneLine(text);
   if (line.length <= max) return line;
   // Never end on the first half of a surrogate pair, which Slack renders as a replacement glyph.
@@ -133,7 +136,8 @@ function numberedSteps(text: string): string[] {
 }
 
 /**
- * One labelled section per question a responder asks: why, how bad, what to do, what is still open.
+ * One labelled section per question a responder asks: seen before, why, how bad, what to do, what is
+ * still open.
  * Model text is flattened so it cannot forge a line such as an incident link. An untrusted cause
  * always reads as likely. A responder reply is a chat answer, not an assessment, so it gets none.
  * @param finding - Finding provenance carried by the hub message.
@@ -145,7 +149,17 @@ export function findingLines(finding: Finding, trusted: boolean, showGaps: boole
   if (finding.promotion === 'conversation_only') return [];
   const blocked = finding.promotionReason === 'missing_capability';
   const steps = finding.nextStep ? numberedSteps(clip(finding.nextStep, NEXT_STEP_MAX)) : [];
+  const repeat = finding.repeatOf;
   const sections: string[][] = [
+    // First, because a responder who has seen this alert before reads the rest differently.
+    repeat?.relation === 'concurrent'
+      ? [`${LABEL.repeat} same cause as another alert assessed minutes ago.`]
+      : // Stored JSON, so the count is checked before it is shown.
+        repeat && Number.isInteger(repeat.episodes) && repeat.episodes > 0
+        ? [
+            `${LABEL.repeat} episode ${repeat.episodes + 1} of this alert in 30 days, same pattern as the last full investigation.`,
+          ]
+        : [],
     finding.likelyCause
       ? [`${trusted ? LABEL.cause : LABEL.likelyCause} ${clip(finding.likelyCause, LINE_MAX)}`]
       : // No cause can mean none was found or the review withheld one, so the wording claims neither.

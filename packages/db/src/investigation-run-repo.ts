@@ -10,6 +10,7 @@ import type {
 } from '@sre/contracts';
 import { and, eq, exists, gte, isNull, sql } from 'drizzle-orm';
 import type { Db } from './client';
+import { imageRevision } from './env';
 import { withTenant, type Tx } from './rls';
 import { investigationRuns, llmInvocations } from './schema';
 import { investigationMonitorKeys } from './investigation-trigger';
@@ -18,6 +19,7 @@ import {
   hasPendingIncidentRunTx,
   supersedePendingRunsTx,
 } from './investigation-run-state';
+export { earlierEpisodeTx, latestMonitorRunSummaryTx } from './investigation-run-state';
 import { filterIncidentEvidenceIdsTx } from './tool-call-repo';
 export interface BeginInvestigationRunInput {
   operation: InvestigationOperation;
@@ -454,6 +456,8 @@ export async function completeInvestigationRunTx(
       provider: input.provider,
       engineModel: input.engineModel,
       engineSessionId: input.engineSessionId,
+      // The process that completes a run is the one that ran its engine.
+      engineRevision: imageRevision(),
       turnBudget: input.turnBudget,
       outcome: input.outcome,
       result: input.result,

@@ -120,9 +120,22 @@ export function incidentFindingPayload(
     currentState: result.currentState || null,
     impact: result.impact || null,
     nextStep: result.nextStep || null,
-    ...(result.reviewGaps?.length ? { gaps: result.reviewGaps } : {}),
+    // Why a review failed is about the platform, not the incident, so only the dashboard shows it.
+    ...(result.reviewGaps?.length && result.review?.status !== 'failed'
+      ? { gaps: result.reviewGaps }
+      : {}),
     ...(likelyCause ? { likelyCause } : {}),
+    ...(result.review?.status === 'failed' ? { withheld: true as const } : {}),
     ...(result.links?.length ? { links: result.links } : {}),
+    // The model is asked to say an episode repeats and often does not, so the surface says it.
+    ...(result.review?.earlierEpisode === 'matched' && result.review.earlierEpisodeOf
+      ? {
+          repeatOf: {
+            relation: result.review.earlierEpisodeOf.relation,
+            episodes: result.review.earlierEpisodeOf.episodes,
+          },
+        }
+      : {}),
   };
 }
 
@@ -160,6 +173,7 @@ export function investigationRunResult(result: TriageResult): Record<string, unk
     ...(result.nextStep !== undefined ? { nextStep: result.nextStep || null } : {}),
     ...(result.reviewGaps?.length ? { gaps: result.reviewGaps } : {}),
     ...(result.review !== undefined ? { review: result.review } : {}),
+    ...(result.withdrawn ? { withdrawn: true } : {}),
     ...(result.causalFindings !== undefined
       ? {
           causalFindings: result.causalFindings.map((finding) => ({

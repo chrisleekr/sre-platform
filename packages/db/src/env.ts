@@ -20,6 +20,14 @@ export const appUrl = (): string => process.env.APP_DATABASE_URL ?? required('DA
 export const masterKey = (): string => required('SECRETS_MASTER_KEY');
 
 /**
+ * Returns the source revision the running image was built from, or null outside a built image.
+ */
+export const imageRevision = (): string | null => {
+  const revision = process.env.SRE_REVISION;
+  return revision && revision !== 'unknown' ? revision : null;
+};
+
+/**
  * Returns the configured embeddings service URL.
  */
 export const embeddingsUrl = (): string => process.env.EMBEDDINGS_URL ?? 'http://localhost:8080';

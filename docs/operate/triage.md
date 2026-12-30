@@ -60,6 +60,41 @@ If your Anthropic organization uses zero data retention, choose a model that sup
 
 Longer progress notes that the model writes between tool calls may no longer appear in the incident timeline, because newer Claude models return them in a form the platform does not show. Tool steps and conclusions still appear.
 
+## Measuring a model, prompt or gate change
+
+Nothing in a live deployment tells you whether a change made conclusions better, so replay recorded investigations before and after it. A replay case holds one past investigation's recorded evidence and the outcome and cause a person confirmed. The replay gives the investigation only that evidence, with no connector tools, then reviews the result as production does and reports how many cases matched on outcome and on cause.
+
+Cases contain production data. They are written to a directory inside the triage worker that git ignores, or to the directory named by `INVESTIGATION_REPLAY_CASES`. The export prints the path it wrote.
+
+Export a case from a database that holds the run. The export only reads:
+
+```bash
+DATABASE_URL=<database url> bun apps/triage-worker/src/evals/export-replay-case.ts --run <investigation_run_id> --name <case-name> --cause <keyword>
+```
+
+The alert comes from the run's job record. Finished jobs are pruned, so for an older run it is rebuilt from the alert the incident stored.
+
+Open the case file and correct `expected` if the stored outcome was wrong. Every `causeKeywords` entry must appear in the replayed leading hypothesis or summary for the cause to count.
+
+Run the replay against a local development database, which supplies the model settings:
+
+```bash
+bun apps/triage-worker/src/evals/investigation-replay.ts --run
+```
+
+It needs Docker, `SECRETS_MASTER_KEY`, a loopback `DATABASE_URL` and `NODE_ENV=development`, which lets its throwaway database use the default password. Compare one replay with another, not with the original run: a case carries no blast radius, runbook or related-incident context.
+
+A replay scores how a conclusion is drawn from fixed evidence. It does not score which checks an investigation chooses to run, so also compare live runs before and after the change. A run that an engine finished records the source revision of the image that ran it in `investigation_runs.engine_revision`, so the comparison does not depend on knowing when a rollout finished. A run has no revision when it finished before this column existed, when admission refused it before an engine started, when a restart interrupted it and a later run superseded it, or when the image was built without a revision.
+
+```sql
+begin;
+select set_config('app.tenant_id', '<tenant id>', true);
+select engine_revision, engine_model, count(*) as runs, count(*) filter (where outcome = 'conclusive') as conclusive, count(*) filter (where result->'review'->>'status' = 'rejected') as rejected, count(*) filter (where result->'review'->>'earlierEpisode' = 'matched') as matched_repeat, round(avg(extract(epoch from completed_at - started_at))) as average_seconds from investigation_runs where operation = 'investigate' and not admission_denied and completed_at > now() - interval '14 days' group by engine_revision, engine_model order by min(started_at);
+commit;
+```
+
+Run it on the application role's connection (`APP_DATABASE_URL`), with the tenant's id in place of `<tenant id>`. Row-level security scopes every read of a domain table to that setting, and without it the query returns no rows. A handful of runs is not a rate: wait for enough runs on the new revision before reading a difference into it.
+
 ## When a tool call fails
 
 When a data source tool call fails, the investigation sees a fixed failure class (`permission_denied`, `not_found`, `target_not_allowed`, `invalid_request`, `timeout`, `rate_limited`, `unreachable`, or `provider_error`) and, for some refused requests, the reason. That reason is the only provider error text shown for a failed call. A pod log request for a container that has no log does not count as failed: the Kubernetes message saying so is returned as the result, and only when the whole message matches known wording. For `permission_denied` and `target_not_allowed` it is told not to repeat the call unchanged and to record a missing-capability question if the proof needs that data. For `not_found` it is told the target does not exist as named, so it should check the name or record the absence as evidence, and not repeat the call unchanged.
@@ -90,9 +125,25 @@ insufficient-evidence rejection too. A contradiction always makes it inconclusiv
 investigation classified as an operator decision are a human choice, so the reviewer never rejects a
 conclusion for them.
 
+The investigation and the reviewer use one definition of conclusive: every link of the leading cause is shown by a cited record from this incident. A link that rests only on timing, on a past incident or runbook, or on a check that was not run makes the result inconclusive. Open questions about lesser contributors, a deeper cause behind the proven one, or an owner decision do not.
+
+Two steps close gaps before a responder is asked to. A draft that still lists a question an available tool could answer, or a partly answered question, is sent back once, so the investigation runs the check, says what the attempt returned and what is still missing, or reports inconclusive. When review then rejects a first investigation for insufficient evidence and names checks, one short follow-up pass runs those checks and the result is reviewed again. The follow-up replaces the first result only when it concludes and its review completes; the stored result then records that a follow-up ran. If it fails, is rate limited or runs out of time, the first result stands. It stops 2 minutes before `TRIAGE_JOB_DEADLINE_MS` so that result can still be saved. A reply, a recovery check, a contradiction and a missing capability get no follow-up pass. On a rejected run this costs one extra short investigation and one extra review.
+
+A reviewer gap that restates a question the investigation already listed is recorded once under open questions.
+
+### Repeat and simultaneous alerts
+
+An alert that fires again starts with a short check instead of a full investigation. The check receives the reviewed result of that alert's most recent full investigation from the last 7 days and tests, in at most 4 turns, whether this episode is the same pattern. When the investigation says it is and the reviewer accepts that, the short result is the finding: it keeps the open questions that still apply, the platform adds a **Known repeat** line that says which episode this is, and the stored result records `review.earlierEpisode = matched`. In every other case the full investigation runs as before and the result records `not_matched`, with the reason in `review.earlierEpisodeMiss`: `differs` (the check said this episode is different), `unanswered`, `rejected` (the reviewer did not accept the match) or `failed` (the check or its review did not finish). A check that reports a different episode stops at once: its draft is not reviewed and its open questions are not chased, because the full investigation replaces it.
+
+The same short check runs for an alert that arrives within 10 minutes of another alert's reviewed full investigation, to test whether it is another symptom of the same cause. An investigation a person started, from Slack or the dashboard, always runs in full.
+
+A short check is never used as the reference for a later one, nor is a reassessment, because it can build on a short check. So each recurring alert still gets a full investigation at least every 7 days, and one wrong match cannot carry forward. An alert that does not match pays for the short check and then the full investigation.
+
+To measure it, count `result->'review'->>'earlierEpisode'` by value on `investigation_runs`. `review.earlierEpisodeOf` names the earlier incident, whether it was chosen as a repeat (`recurrence`) or as a simultaneous alert (`concurrent`), and `episodes`, the count of earlier incidents of the same alert in 30 days (0 for a simultaneous alert), so the two paths can be judged separately. A draft withdrawn because a responder wrote during the short check keeps `matched` and drops `earlierEpisodeOf`. Any draft withdrawn that way, reviewed or not, records `withdrawn` in the stored result, and is never the reference for a later check or quoted when a budget pauses the alert.
+
 The run's stored result records how review decided: supported, rejected with its reason, or failed
 with a fixed failure kind and reason. It also keeps the investigation's own outcome and confidence
-from before review, whether review covered all records or only the cited ones, and the reviewer's
+from before review, whether review read every record whole or excerpts of oversized ones, and the reviewer's
 explanation, cut to 4,000 characters. The run's confidence is the reviewed value.
 
 What else survives depends on why it was rejected:
@@ -121,32 +172,23 @@ An incomplete review means the platform could not verify the assessment. It does
 the service is still unhealthy or that the evidence contradicts recovery. The incident stays open,
 retains the prior trusted assessment, and shows the current review blocker with a next action. The
 summary reads "Could not double-check this result, so it is not shown." The blocker is listed under
-the run's open questions.
+**Still to verify** on the incident page. Slack does not show it for an assessment or reply, because it
+describes the platform rather than the incident; a recovery report does list it.
 
-Large evidence records are reviewed in bounded slices before a final assessment. Slice notes retain
-observation times, units, uncertainty, and conflicting facts, and may cite any record admitted to the
-review. Records the conclusion cites anywhere, including in its hypotheses, causal findings, and the
-checks attempted for its open questions, are admitted to the review. The conversation history given
-to the reviewer leaves out tool steps and keeps only the newest messages within the transcript budget. A slice that cannot retain its material
-findings within the limits stops that review; partial coverage cannot authorize resolution.
+Evidence that fits one review prompt is sent whole. What happens to larger evidence depends on what is being reviewed.
 
-When review of an assessment or reply stops on its own size limits, the platform reviews once more
-using only the records the conclusion cites, including records its hypotheses name as contradicting
-it. The reviewer is told that uncited output was not reviewed and that its absence proves nothing. If
-the conclusion cites no records, or cites every record, the original blocker stands. Recovery
-verification never takes this cited-records review: a recovery check that stops on size limits needs
-a human, because partial coverage cannot authorize resolution. A reviewer note or corrected field
-that is longer than its limit is shortened rather than treated as a failed review. A list with more
-entries than its limit is never shortened, because dropping entries would drop findings; it fails
-validation instead.
+**Assessments and replies** are reviewed in one call. Each oversized record is shortened and marked as truncated, using the largest cut that fits: a log keeps its newest lines, runbook search results share the space, and anything else keeps its start. Records the conclusion cites, and pages the investigation opened from a longer record, are cut last. Normally the reviewer reads at least as much of every record as the investigation did, because one tool result shown to the model is itself capped by `TOOL_RESULT_MAX_CHARS`. When a run has too many large records for that, the review still completes and the run lists how many records were read in less detail as an open question. When some records must be left out completely, the review fails if the conclusion cites no evidence, or if the reviewer supports it by citing a record it was not shown. The reviewer is told that a cut is not a reason to reject, and that nothing may be called absent because a truncated record does not show it.
+
+**Recovery verification** is reviewed in bounded slices before a final assessment, because partial coverage cannot authorize resolution. Slice notes retain observation times, units, uncertainty, and conflicting facts, and may cite any record admitted to the review. A slice that cannot retain its material findings within the limits stops that review, and the check needs a human.
+
+Records the conclusion cites anywhere, including in its hypotheses, causal findings, and the checks attempted for its open questions, are admitted to the review. The conversation history given to the reviewer leaves out tool steps and keeps only the newest messages within the transcript budget. A reviewer note or corrected field that is longer than its limit is shortened rather than treated as a failed review. A list with more entries than its limit is never shortened, because dropping entries would drop findings; it fails validation instead.
 
 Validation blockers identify whether the failure happened in a single review, a slice, or final
 synthesis, with bounded schema details. They do not include raw provider responses or evidence.
 Request a focused recovery check. If validation keeps failing, inspect the review service logs.
 For a budget blocker, narrow the service or evidence window in the follow-up request. For an
 availability blocker, restore the review service before requesting another check. These requests
-use the existing incident conversation; apart from the one cited-records review above, the platform
-does not retry an incomplete review automatically.
+use the existing incident conversation; the platform does not retry an incomplete review automatically.
 
 The full review summary remains in the investigation history and recovery assessment when a shorter
 blocker preview is shown. A recovery review can schedule another observation only with a bounded

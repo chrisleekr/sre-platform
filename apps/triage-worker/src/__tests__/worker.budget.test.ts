@@ -452,3 +452,86 @@ test('a stale recovery job cannot consume budget or stamp a refired incident not
       .where(eq(investigationRuns.incidentId, incident.id)),
   ).toHaveLength(0);
 });
+
+test('a capped episode shows what the last investigation of the same alert found', async () => {
+  const monitorKey = `alertmanager:repeat-${randomUUID()}`;
+  const episodes = [];
+  for (const name of ['first', 'capped']) {
+    const incident = await createIncident(__fixture.app.db, __fixture.tenantId, {
+      fingerprint: `worker-budget-repeat-${name}-${randomUUID()}`,
+      alertSource: 'alertmanager',
+      service: 'checkout',
+      severity: 'sev3',
+    });
+    await applySignalObservation(__fixture.app.db, __fixture.tenantId, {
+      incidentId: incident.id,
+      provider: 'alertmanager',
+      providerFingerprint: randomUUID(),
+      monitorKey,
+      startsAt: new Date('2026-08-31T00:00:00.000Z'),
+      surface: 'slack',
+      channel: 'C-alerts',
+      externalMessageId: `firing-${randomUUID()}`,
+      state: 'firing',
+      summary: 'Load per core is very high.',
+      contentHash: 'firing',
+      materialHash: 'firing-material',
+      eventKey: `firing:${randomUUID()}`,
+      eventAt: new Date('2026-08-31T00:00:00.000Z'),
+    });
+    episodes.push(incident);
+  }
+  const investigate = vi.fn<TriageEngine['investigate']>(async (input) => ({
+    provider: 'fake',
+    sessionId: `repeat:${input.incident.id}`,
+    model: 'fake-budget',
+    outcome: 'inconclusive',
+    turnBudget: 1,
+    summary: 'The node is overloaded\nwhile the nightly backup runs.',
+    confidence: 0,
+    rankedHypotheses: [],
+  }));
+  const worker = __fixture.workerWithEngine(
+    {
+      provider: 'fake',
+      investigate,
+      resume: async () => {
+        throw new Error('resume is not used');
+      },
+      verifyRecovery: async () => {
+        throw new Error('recovery is not used');
+      },
+    },
+    {
+      getAutomaticInvestigationBudget: async () => ({
+        tenantRunLimit: 0,
+        monitorRunLimit: 1,
+        tenantConfiguredCostLimitUsd: 0,
+        monitorConfiguredCostLimitUsd: 0,
+        configuredCostReady: true,
+      }),
+    },
+  );
+  for (const incident of episodes)
+    await worker.handle(
+      {
+        id: randomUUID(),
+        tenantId: __fixture.tenantId,
+        type: 'triage',
+        attempts: 1,
+        payload: { incidentId: incident.id },
+      },
+      { signal: new AbortController().signal },
+    );
+
+  expect(investigate).toHaveBeenCalledTimes(1);
+  const paused = (await __fixture.hub.history(__fixture.tenantId, episodes[1]!.id)).find(
+    (message) => message.content.includes('Automatic investigation paused'),
+  );
+  expect(paused?.content).toContain(
+    `The last investigation of this alert (incident ${episodes[0]!.id}) found: The node is overloaded while the nightly backup runs.`,
+  );
+  expect(paused?.summary).toContain(
+    'Last result for this alert: The node is overloaded while the nightly backup runs.',
+  );
+});

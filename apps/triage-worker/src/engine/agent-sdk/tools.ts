@@ -109,6 +109,7 @@ export function terminalResult(
     evidenceIds: findings.evidenceIds,
     unknowns: findings.unknowns,
     nextStep: findings.nextStep,
+    sameAsEarlierEpisode: findings.sameAsEarlierEpisode,
   };
 }
 
@@ -264,7 +265,7 @@ export function terminalController(
         return 'Evidence was gathered for this human turn. Give the responder a visible conclusion with respond, report_findings, or suggest_action.';
       if (name === REPORT_FINDINGS_NAME) {
         const findings = parseReportFindings(input);
-        const closure = evidenceClosureDecision(findings.unknowns, receipts, {
+        const closure = evidenceClosureDecision(findings.unknowns, {
           challengeUsed,
           canContinue: true,
         });

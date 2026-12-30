@@ -115,9 +115,9 @@ async function investigate(
         return 'Evidence was gathered for this human turn. Give the responder a visible conclusion with respond, report_findings, or suggest_action.';
       if (name === REPORT_FINDINGS_NAME) {
         const findings = parseReportFindings(input);
-        const closure = evidenceClosureDecision(findings.unknowns, receipts, {
+        const closure = evidenceClosureDecision(findings.unknowns, {
           challengeUsed,
-          canContinue: true,
+          canContinue: !(runtime.shortCheck && findings.sameAsEarlierEpisode === false),
         });
         if (closure.challenge) {
           challengeUsed = true;
@@ -304,6 +304,9 @@ export function makeAgentSdkGenerator(config: AgentSdkConfig): StructuredGenerat
       if (generationOptions?.signal?.aborted) throw generationOptions.signal.reason;
       const options = baseOptions(config, system);
       options.maxTurns = Math.min(3, config.runtime.maxTurns);
+      // A structured call is nearly always a single request, so its cached prompt is never read
+      // back, while writing it costs 1.25 to 2 times plain input. Sending it uncached is cheaper.
+      options.env = { ...options.env, DISABLE_PROMPT_CACHING: '1' };
       options.outputFormat = { type: 'json_schema', schema: agentSdkOutputSchema(wrapped) };
       if (generationOptions?.signal)
         options.abortController = linkedAbortController(generationOptions.signal);

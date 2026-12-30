@@ -17,3 +17,4 @@ site/
 *.log
 .claude/launch.json
 demo-site/
+/apps/triage-worker/.replay-cases/

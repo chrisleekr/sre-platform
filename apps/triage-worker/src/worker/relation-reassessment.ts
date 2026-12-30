@@ -70,7 +70,7 @@ export class RelationReassessmentHandler {
           );
         }
         await setInvestigationStatus(deps.appDb, job.tenantId, incidentId, 'gathering');
-        const runtime = await this.runtime.tools(job.tenantId, incident, { signal: ctx.signal });
+        const runtime = await this.runtime.tools(job.tenantId, incident, ctx);
         toolRuntime = runtime;
         const context = renderIncidentRelationContext(incidentId, candidates);
         await this.disposition.runEngine(

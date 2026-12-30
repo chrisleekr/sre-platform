@@ -17,6 +17,9 @@ import type {
   TriageInput,
   TriageResult,
 } from './types';
+import { RECORDED_EVIDENCE_TOOL } from './recorded-evidence';
+import { cutForModel, toolResultMaxChars } from './tool-result';
+import { encodeForModel } from './toon';
 import { ELISION_MARKER, transcriptBudgetChars } from '../worker/transcript';
 
 interface Review {
@@ -37,53 +40,6 @@ interface Slice {
   totalLength: number;
   content: string;
 }
-
-/** Cover each serialized record exactly once before allowing synthesis. `unreviewedIds` names the
- * admitted records left out when a budget failure fell back to the cited subset, so the caller can
- * record that the review was partial.
- * @param generator - Existing structured provider boundary.
- * @param schema - Review response contract.
- * @param instruction - Evidence and temporal safety instructions.
- * @param candidate - Answer awaiting review.
- * @param evidence - Admitted durable evidence.
- * @param signal - Shared investigation deadline.
- * @param task - Original responder request.
- */
-export async function boundedEvidenceReview(
-  generator: StructuredGenerator,
-  schema: ZodType<Review>,
-  instruction: string,
-  candidate: TriageResult,
-  evidence: InvestigationEvidence[],
-  signal: AbortSignal,
-  task?: TriageInput,
-): Promise<{ review: Review; unreviewedIds: string[] }> {
-  if (evidence.some((record) => !record.id))
-    throw new EvidenceReviewFailure(
-      'Evidence review record is missing an id; coverage is incomplete.',
-    );
-  const review = (records: InvestigationEvidence[], scope: string) =>
-    reviewRecords(generator, schema, instruction, candidate, records, signal, task, scope);
-  try {
-    return { review: await review(evidence, ''), unreviewedIds: [] };
-  } catch (error) {
-    if (!(error instanceof EvidenceReviewFailure) || error.kind !== 'budget') throw error;
-    // Partial coverage must never authorize resolution, so recovery verification fails closed.
-    if (candidate.disposition === 'recovery') throw error;
-    // For assessments and replies the reviewer's own limits are not evidence against the
-    // conclusion. Review the records it relies on instead, and say uncited output was not reviewed.
-    const cited = citedEvidenceIds(candidate);
-    const subset = evidence.filter((record) => cited.has(record.id!));
-    if (subset.length === 0 || subset.length === evidence.length) throw error;
-    return {
-      review: await review(subset, `${CITED_COVERAGE} `),
-      unreviewedIds: evidence.flatMap((record) => (cited.has(record.id!) ? [] : [record.id!])),
-    };
-  }
-}
-
-const CITED_COVERAGE =
-  'Only the records this conclusion cites. Uncited run output was not reviewed; its absence proves nothing.';
 
 /** Evidence the candidate relies on, including records its hypotheses say contradict it. */
 export function citedEvidenceIds(candidate: TriageResult): Set<string> {
@@ -124,17 +80,104 @@ function reviewerPrior(prior: ResumeInput['prior']): ResumeInput['prior'] {
   return [...pinned, ...(elided ? [{ ...ELISION_MARKER }] : []), ...rest.slice(start)];
 }
 
-/** Review one record set; `scope` prefixes every coverage statement the reviewer sees. */
-async function reviewRecords(
+const PROMPT_MAX_CHARS = 160_000;
+
+const EXCERPT_COVERAGE =
+  'A record marked truncated shows only part of a longer output, the end for logs; totalCharacters is its full size. A cut is not itself a reason to reject: judge whether the shown text supports the conclusion. Never treat something as absent because a truncated record does not show it, and a conclusion that needs such an absence is unsupported. An empty output on a truncated record was not shown and proves nothing.';
+
+/** Excerpt sizes from most to least detail, as characters per [cited, uncited] record. */
+function excerptSizes(view: number): [cited: number, uncited: number][] {
+  return [
+    ...[48_000, 24_000, 12_000]
+      .filter((size) => size > view)
+      .map((size): [number, number] => [size, size]),
+    [view, view],
+    [view, Math.floor(view / 4)],
+    [view, 0],
+    [Math.floor(view / 2), 0],
+    [Math.floor(view / 4), 0],
+  ];
+}
+
+/**
+ * One oversized listing can exceed the whole prompt while the investigator only ever saw its first
+ * characters, so holding the reviewer to the full record fails reviews over text nobody relied on.
+ * Returns the most detailed cut of the records that `fits`, or null when none does.
+ */
+function excerptEvidence(
+  candidate: TriageResult,
+  evidence: InvestigationEvidence[],
+  task: TriageInput | undefined,
+  fits: (records: unknown[]) => boolean,
+): { records: unknown[]; underReadIds: string[]; hiddenIds: Set<string> } | null {
+  const view = toolResultMaxChars();
+  const cited = citedEvidenceIds(candidate);
+  // Supplied evidence reaches the investigator uncut, so it is cut only when nothing else fits.
+  const seenWhole = new Set((task?.evidence ?? []).map((record) => record.id));
+  const rendered = evidence.map((record) => ({ record, text: encodeForModel(record.output) }));
+  // A page the investigator opened from a longer record is evidence it chose to rely on.
+  const relied = (record: InvestigationEvidence) =>
+    cited.has(record.id!) || record.tool === RECORDED_EVIDENCE_TOOL;
+  const reliesOnAny = evidence.some(relied);
+  const attempts = [true, false].flatMap((keepSupplied) =>
+    excerptSizes(view).map((sizes) => ({ keepSupplied, sizes })),
+  );
+  for (const { keepSupplied, sizes } of attempts) {
+    const [citedSize, uncitedSize] = sizes;
+    // Blanking the rest would leave the reviewer nothing to judge a conclusion that cites nothing.
+    if (uncitedSize === 0 && !reliesOnAny) continue;
+    const underReadIds: string[] = [];
+    const hiddenIds = new Set<string>();
+    const records = rendered.map(({ record, text }) => {
+      const size = relied(record) ? citedSize : uncitedSize;
+      const supplied = seenWhole.has(record.id);
+      if (text.length <= size || (keepSupplied && supplied)) return record;
+      if (size < view || supplied) underReadIds.push(record.id!);
+      if (size === 0) hiddenIds.add(record.id!);
+      return {
+        ...record,
+        output: size ? cutForModel(record.tool, record.output, size) : '',
+        truncated: true,
+        totalCharacters: text.length,
+      };
+    });
+    if (fits(records)) return { records, underReadIds, hiddenIds };
+  }
+  return null;
+}
+
+export interface BoundedReview {
+  review: Review;
+  /** Oversized records were cut to an excerpt so one call could weigh all of them together. */
+  excerpted: boolean;
+  /** Records shown to the reviewer in less detail than the investigator saw. */
+  underReadIds: string[];
+}
+
+/** Review the candidate against its evidence within the prompt budget. Evidence that fits is sent
+ * whole. Otherwise recovery is reviewed slice by slice, because partial coverage must never authorize
+ * resolution, and every other answer is reviewed once against an excerpt of each oversized record.
+ * @param generator - Existing structured provider boundary.
+ * @param schema - Review response contract.
+ * @param instruction - Evidence and temporal safety instructions.
+ * @param candidate - Answer awaiting review.
+ * @param evidence - Admitted durable evidence.
+ * @param signal - Shared investigation deadline.
+ * @param task - Original responder request.
+ */
+export async function boundedEvidenceReview(
   generator: StructuredGenerator,
   schema: ZodType<Review>,
   instruction: string,
   candidate: TriageResult,
   evidence: InvestigationEvidence[],
   signal: AbortSignal,
-  task: TriageInput | undefined,
-  scope: string,
-): Promise<Review> {
+  task?: TriageInput,
+): Promise<BoundedReview> {
+  if (evidence.some((record) => !record.id))
+    throw new EvidenceReviewFailure(
+      'Evidence review record is missing an id; coverage is incomplete.',
+    );
   const context = {
     task: task
       ? {
@@ -205,9 +248,36 @@ async function reviewRecords(
   const single = {
     ...context,
     evidence,
-    coverage: `${scope}Bounded records, not proof of historical absence`,
+    coverage: 'Bounded records, not proof of historical absence',
   };
-  if (JSON.stringify(single).length <= 160_000) return finalReview(single, 160_000, 'single');
+  const fitsPrompt = (value: unknown) => JSON.stringify(value).length <= PROMPT_MAX_CHARS;
+  if (fitsPrompt(single))
+    return {
+      review: await finalReview(single, PROMPT_MAX_CHARS, 'single'),
+      excerpted: false,
+      underReadIds: [],
+    };
+  if (candidate.disposition !== 'recovery') {
+    const input = (shown: unknown[]) => ({
+      ...single,
+      evidence: shown,
+      coverage: `${EXCERPT_COVERAGE} ${single.coverage}`,
+    });
+    const excerpts = excerptEvidence(candidate, evidence, task, (shown) =>
+      fitsPrompt(input(shown)),
+    );
+    if (!excerpts)
+      throw new EvidenceReviewFailure(
+        'Evidence review input budget exceeded; coverage is incomplete.',
+      );
+    const review = await finalReview(input(excerpts.records), PROMPT_MAX_CHARS, 'single');
+    if (review.supported && review.evidenceIds.some((id) => excerpts.hiddenIds.has(id)))
+      throw new EvidenceReviewFailure(
+        'Evidence review single cited a record it was not shown.',
+        'validation',
+      );
+    return { review, excerpted: true, underReadIds: excerpts.underReadIds };
+  }
 
   const records = evidence.map((record) => ({
     id: record.id,
@@ -220,7 +290,7 @@ async function reviewRecords(
   const chunkInput = (slices: Slice[]) => ({
     ...context,
     evidenceSlices: slices,
-    coverage: `${scope}Partial record slices; offsets are half-open serialized-record character ranges.`,
+    coverage: 'Partial record slices; offsets are half-open serialized-record character ranges.',
   });
   const fits = (slices: Slice[]) => JSON.stringify(chunkInput(slices)).length <= 96_000;
   if (!fits([]))
@@ -275,7 +345,8 @@ async function reviewRecords(
   const synthesisInput = (reviewedEvidence: unknown) => ({
     ...context,
     reviewedEvidence,
-    coverage: `${scope}All admitted serialized records were covered. Synthesize the source-linked reviews, reconcile differing observation times and conflicting claims; complete coverage does not prove the candidate.`,
+    coverage:
+      'All admitted serialized records were covered. Synthesize the source-linked reviews, reconcile differing observation times and conflicting claims; complete coverage does not prove the candidate.',
   });
   // Reserve the maximum permitted review output before spending any provider calls.
   const reserved = chunks.map((slices) => ({ slices: ranges(slices), review: 'x'.repeat(4_000) }));
@@ -320,5 +391,9 @@ async function reviewRecords(
   }
   if (records.some((record) => covered.get(record.id!) !== record.content.length))
     throw new EvidenceReviewFailure('Evidence review coverage is incomplete.');
-  return finalReview(synthesisInput(reviewed), 96_000, 'synthesis');
+  return {
+    review: await finalReview(synthesisInput(reviewed), 96_000, 'synthesis'),
+    excerpted: false,
+    underReadIds: [],
+  };
 }

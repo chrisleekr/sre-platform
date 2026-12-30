@@ -150,6 +150,8 @@ describe('Claude Agent SDK runtime', () => {
       ANTHROPIC_API_KEY: 'provider-key',
     });
     expect(options?.env).not.toHaveProperty('SECRETS_MASTER_KEY');
+    // A multi-turn investigation reads its own cache on every later turn, so it keeps caching.
+    expect(options?.env).not.toHaveProperty('DISABLE_PROMPT_CACHING');
     expect(onUsage).toHaveBeenCalledWith({
       model: 'claude-test',
       requestCount: 3,
@@ -343,6 +345,8 @@ describe('Claude Agent SDK runtime', () => {
             outcome: 'inconclusive',
             summary: 'Draft',
             confidence: 40,
+            // Only a short check may skip the gate, so this stray answer must not.
+            sameAsEarlierEpisode: false,
             unknowns: [
               {
                 question: 'Which configuration is active?',
@@ -353,7 +357,9 @@ describe('Claude Agent SDK runtime', () => {
             ],
           },
         });
-        expect(JSON.stringify(draft.content)).toContain('machine-checkable questions');
+        expect(JSON.stringify(draft.content)).toContain(
+          'questions an available tool can still answer',
+        );
         await client.callTool({ name: 'read_configuration', arguments: {} });
         await client.callTool({
           name: 'report_findings',

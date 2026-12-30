@@ -6,6 +6,9 @@ import type { InvestigationEvidence, TriageRuntime } from './types';
 const readSchema = z.object({ evidenceId: z.uuid(), offset: z.number().int().min(0).default(0) });
 const CHUNK_CHARACTERS = 4_000;
 
+/** Names the tool so evidence admission can tell a page read from the record it pages through. */
+export const RECORDED_EVIDENCE_TOOL = 'read_recorded_evidence';
+
 /** Expose admitted durable records without binding any provider or remediation tools.
  * @param runtime - Tenant/incident-bound evidence reader.
  * @param receipts - Records admitted before finalization.
@@ -21,7 +24,7 @@ export function recordedEvidenceTool(
     prior.flatMap((evidence) => (evidence.id ? [[evidence.id, evidence] as const] : [])),
   );
   return {
-    name: 'read_recorded_evidence',
+    name: RECORDED_EVIDENCE_TOOL,
     description:
       'Read a bounded slice of a durable evidence record from this incident by its original evidenceId, including older IDs found by search. Use nextOffset until null. This never queries external providers.',
     inputSchema: readSchema,

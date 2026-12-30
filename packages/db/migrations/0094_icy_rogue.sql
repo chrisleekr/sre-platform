@@ -1,0 +1,1 @@
+ALTER TABLE "investigation_runs" ADD COLUMN "engine_revision" text;

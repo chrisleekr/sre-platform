@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, vi } from 'vitest';
 import { makeFakeEngine, makeFakeGenerator } from '../fake';
-import { reviewedEngine, reviewInvestigation } from '../evidence-review';
+import { reviewInvestigation } from '../evidence-review';
+import { reviewedEngine } from '../reviewed-engine';
 import { investigationRunResult } from '../../worker/run-result';
 import { recordedEvidenceTool } from '../recorded-evidence';
 import { ProviderRateLimitError, type TriageResult, type TriageRuntime } from '../types';
@@ -21,6 +22,13 @@ const candidate: TriageResult = {
   evidenceReceipts: [{ evidenceId, tool: 'logs', outcome: 'complete' }],
 };
 
+// Only recovery is reviewed slice by slice: partial coverage must never authorize resolution.
+const recoveryCandidate: TriageResult = {
+  ...candidate,
+  disposition: 'recovery',
+  recovery: { recovered: true, evidence: [], evidenceIds: [], unknowns: [], nextStep: null },
+};
+
 test.each(['x', '\\"\n'])(
   'budgets repeated context and escaped evidence slices for %j',
   async (text) => {
@@ -30,7 +38,7 @@ test.each(['x', '\\"\n'])(
       if (JSON.parse(prompt).evidenceSlices) return { complete: true, notes: [] };
       return { supported: true, summary: 'Checked', reason: 'Covered', evidenceIds: [evidenceId] };
     });
-    const largeCandidate = { ...candidate, detail: 'context '.repeat(5_000) };
+    const largeCandidate = { ...recoveryCandidate, detail: 'context '.repeat(5_000) };
     const record = {
       ...evidence[0]!,
       output: text.repeat(text === 'x' ? 240_000 : 20_000) + 'END',
@@ -73,12 +81,12 @@ test('rejects context that leaves no chunk capacity before calling the provider'
   const script = vi.fn();
   const result = await reviewInvestigation(
     makeFakeGenerator(script),
-    { ...candidate, detail: 'x'.repeat(96_000) },
+    { ...recoveryCandidate, detail: 'x'.repeat(96_000) },
     [{ ...evidence[0]!, output: 'x'.repeat(100_000) }],
     new AbortController().signal,
   );
   expect(script).not.toHaveBeenCalled();
-  expect(result.unknowns?.at(-1)?.question).toMatch(/context.*budget/i);
+  expect(result.recovery?.questions?.[0]?.question).toMatch(/context.*budget/i);
 });
 
 test('unsupported findings become nonpromoting while preserving evidence receipts', async () => {
@@ -126,7 +134,7 @@ test('an oversized review fails closed without claiming semantic contradiction d
   }));
   const result = await reviewInvestigation(
     makeFakeGenerator(script),
-    candidate,
+    recoveryCandidate,
     [{ ...evidence[0]!, output: 'x'.repeat(500_000) }],
     new AbortController().signal,
   );
@@ -234,7 +242,7 @@ test('reviews both ends of a large recorded response before accepting a conclusi
   const signal = new AbortController().signal;
   const result = await reviewInvestigation(
     generator,
-    candidate,
+    recoveryCandidate,
     [
       {
         ...evidence[0]!,
@@ -309,12 +317,7 @@ test('carries a later contradictory observation from a large record into the cor
   });
   const result = await reviewInvestigation(
     makeFakeGenerator(script),
-    {
-      ...candidate,
-      disposition: 'reply',
-      summary: 'The runner remained absent.',
-      detail: 'No runner was active throughout the incident.',
-    },
+    { ...recoveryCandidate, summary: 'The runner remained absent.' },
     [
       {
         ...evidence[0]!,
@@ -327,9 +330,9 @@ test('carries a later contradictory observation from a large record into the cor
   expect(sawLater).toBe(true);
   expect(result).toMatchObject({
     outcome: 'inconclusive',
-    detail: expect.stringContaining('10:56'),
+    summary: expect.stringContaining('10:56'),
+    recovery: { outcome: 'needs_human', recovered: false },
   });
-  expect(result.detail).not.toContain('No runner was active throughout');
 });
 
 test('reports an input budget failure as incomplete review, not contradictory evidence', async () => {
@@ -341,7 +344,7 @@ test('reports an input budget failure as incomplete review, not contradictory ev
   }));
   const result = await reviewInvestigation(
     makeFakeGenerator(script),
-    { ...candidate, disposition: 'reply', detail: 'Unchecked: restart every production node.' },
+    { ...candidate, disposition: 'reply', detail: 'restart every production node '.repeat(6_000) },
     [{ ...evidence[0]!, output: 'x'.repeat(500_000) }],
     new AbortController().signal,
   );
@@ -350,7 +353,7 @@ test('reports an input budget failure as incomplete review, not contradictory ev
   expect(result.detail).not.toContain('restart every production node');
   expect(result.unknowns?.at(-1)?.category).not.toBe('contradictory_evidence');
   expect(result.unknowns?.at(-1)?.question).toMatch(/budget|window|coverage/i);
-  expect(script.mock.calls.length).toBeLessThanOrEqual(6);
+  expect(script).not.toHaveBeenCalled();
 });
 
 test.each([
@@ -390,7 +393,7 @@ test('stops large-record review on its first rate limit without synthesis or ret
   await expect(
     reviewInvestigation(
       makeFakeGenerator(script),
-      candidate,
+      recoveryCandidate,
       [{ ...evidence[0]!, output: 'x'.repeat(240_000) }],
       new AbortController().signal,
     ),
@@ -407,12 +410,12 @@ test.each([
     const script = vi.fn();
     const result = await reviewInvestigation(
       makeFakeGenerator(script),
-      { ...candidate, detail: 'x'.repeat(contextSize) },
+      { ...recoveryCandidate, detail: 'x'.repeat(contextSize) },
       [{ ...evidence[0]!, output: 'x'.repeat(evidenceSize) }],
       new AbortController().signal,
     );
     expect(script).not.toHaveBeenCalled();
-    expect(result.unknowns?.at(-1)?.question).toMatch(reason);
+    expect(result.recovery?.questions?.[0]?.question).toMatch(reason);
   },
 );
 

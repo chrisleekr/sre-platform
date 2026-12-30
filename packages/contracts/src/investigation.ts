@@ -153,10 +153,17 @@ export interface IncidentFindingPayload {
   nextStep: string | null;
   /** Open checks named by the evidence reviewer for an unverified result; absent when none. */
   gaps?: string[];
+  /** The evidence review did not finish, so the result is withheld; absent otherwise. */
+  withheld?: true;
   /** Leading hypothesis, else the first standing one; a `trusted_assessment` sets it only when one is leading. */
   likelyCause?: string;
   /** Provider pages for entities the finding names; absent when none. */
   links?: FindingLink[];
+  /**
+   * Set when a short check matched an earlier incident and no full investigation ran. `episodes`
+   * counts earlier incidents of the same alert in 30 days; 0 when the match is a concurrent alert.
+   */
+  repeatOf?: { relation: 'recurrence' | 'concurrent'; episodes: number };
 }
 
 export const INCIDENT_FEEDBACK_TARGETS = ['finding', 'entity', 'correlation', 'noise'] as const;

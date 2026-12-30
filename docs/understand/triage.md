@@ -306,7 +306,8 @@ anything is worth keeping, and most incidents leave nothing behind.
 - **After an incident resolves or closes.** About ten minutes later the platform reviews the
   incident, its assessment and the responders' messages once. Only messages from linked workspace
   members count as responder messages. If no runbook or note is worth keeping it saves none and
-  posts nothing, though it may still save learnings. If you ask for a runbook while this review is
+  posts nothing, though it may still save learnings. A runbook or note it saves appears in the
+  dashboard conversation only, not in Slack. If you ask for a runbook while this review is
   waiting or running, the review takes over your request and posts its result, including when it
   finds nothing. If the review has already chosen to stay silent, a request from the conversation
   waits for it to finish and then runs on its own, and the dashboard asks you to retry shortly.
@@ -340,6 +341,8 @@ running does not produce two runbooks or two charges.
 Automatic investigations can be capped per tenant and per monitor, by count and by cost, over a
 rolling 24 hours. When a limit is reached the platform records that it stopped and asks for a manual
 investigation instead of calling the model.
+
+A per-monitor count cap is the control for an alert that fires many times a day: without one, every episode opens its own incident and runs a full investigation. When a capped episode is paused, its message quotes what the last completed investigation of the same alert found and names that incident, so the responder still sees a result. A repeat that is allowed to run is first checked against the last full investigation of the same alert and ends there when it is the same pattern, so the cap can stay loose enough for a new fault on a known alert to be looked at. A finding that ended this way opens in Slack with a **Known repeat** line that gives the episode count in 30 days, or says the alert shares its cause with another assessed minutes earlier. In a finding the platform writes that line, not the model, so a repeat is always named as one.
 
 Investigations you start yourself, and replies you send, are manual. They bypass these caps.
 

@@ -84,6 +84,7 @@ async function distil(incidentId: string, environmentFacts: unknown[]) {
     listMemberEmails: async () => [],
     getCapturedKnowledge: async () => null,
     readJobPayload: async (job) => job.payload,
+    silenceJob: async () => true,
   });
   const job = makeJob({ tenantId, payload: { incidentId, automatic: true } });
   await handler(job);

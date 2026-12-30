@@ -15,7 +15,7 @@ import {
 } from '@sre/db';
 import type { TriageResult } from '../engine/types';
 import { createFixture } from './worker.fixture';
-import { reviewedEngine } from '../engine/evidence-review';
+import { reviewedEngine } from '../engine/reviewed-engine';
 import { makeFakeEngine, makeFakeGenerator } from '../engine/fake';
 import { incidentOperatorState } from '../../../api/src/incidents/operator-state';
 const __fixture = createFixture();

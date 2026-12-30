@@ -12,35 +12,37 @@ export interface EvidenceClosureDecision {
 }
 
 /**
- * Challenge one draft only when it leaves a machine-checkable question with no cited attempt. The
- * model still chooses the diagnostic operations; this gate only prevents a valid JSON shape from
- * silently ending an investigation before those operations are tried.
+ * An observable question is by definition one an available tool can still answer, and drafts also
+ * class a check they never ran as partial evidence by citing an unrelated attempt, then hand its
+ * query to the responder. Challenge one draft that leaves either kind. The model still chooses the
+ * diagnostic operations; this gate only stops an investigation ending before they are tried.
+ * Callers pass canContinue false for a short check that reports a different episode: that draft is
+ * discarded for a full investigation, so closing its questions is wasted work.
  */
 export function evidenceClosureDecision(
   gaps: InvestigationGap[],
-  receipts: readonly EvidenceReceipt[],
   options: { challengeUsed: boolean; canContinue: boolean },
 ): EvidenceClosureDecision {
   if (options.challengeUsed || !options.canContinue) return { challenge: false, message: null };
-  const durable = new Set(receipts.map((receipt) => receipt.evidenceId));
-  const unattempted = gaps.filter(
-    (gap) =>
-      (gap.category === 'observable' || gap.category === 'partial_evidence') &&
-      !gap.attemptedEvidenceIds.some((evidenceId) => durable.has(evidenceId)),
+  const open = gaps.filter(
+    (gap) => gap.category === 'observable' || gap.category === 'partial_evidence',
   );
-  if (unattempted.length === 0) return { challenge: false, message: null };
+  if (open.length === 0) return { challenge: false, message: null };
 
-  const questions = unattempted
+  const questions = open
     .slice(0, 8)
     .map((gap) => `- [${gap.evidenceKind ?? 'unspecified'}] ${gap.question.slice(0, 240)}`)
     .join('\n');
   return {
     challenge: true,
     message:
-      'The draft leaves machine-checkable questions without a cited evidence attempt. Search the ' +
-      'incident evidence ledger first, then use the available provider tools only for missing or stale ' +
-      'facts. Submit a revised report. Keep a question only when a cited check was partial or failed, ' +
-      'the required capability or history is unavailable, evidence conflicts, or a human decision is ' +
-      `required.\n${questions}`,
+      'The draft leaves questions an available tool can still answer. Search the incident evidence ' +
+      'ledger first, then run each check with the available provider tools and cite what it ' +
+      'returned. Submit a revised report. A question that names a query, a log or a resource to ' +
+      'read is a check to run now, not one to hand over. Keep a question only when its check ran ' +
+      'and what it returned still leaves it open (partial_evidence, citing that attempt and saying ' +
+      'what is missing), the required capability or history is unavailable, evidence conflicts, ' +
+      'or a human decision is required. If the leading cause still ' +
+      `rests on an unanswered question, report inconclusive.\n${questions}`,
   };
 }

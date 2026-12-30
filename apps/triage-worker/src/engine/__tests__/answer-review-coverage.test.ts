@@ -25,16 +25,24 @@ const evidence = {
   createdAt: new Date('2026-09-11T01:00:00Z'),
   outcome: 'data',
 };
+// Only recovery is reviewed slice by slice: partial coverage must never authorize resolution.
 const candidate: TriageResult = {
   provider: 'fake',
   sessionId: 'test',
   outcome: 'conclusive',
   turnBudget: 1,
-  disposition: 'reply',
+  disposition: 'recovery',
   summary: 'Restarting fixes it.',
-  detail: 'Unverified remedy',
   confidence: 90,
   evidenceIds: [evidenceId],
+  recovery: {
+    outcome: 'recovered',
+    recovered: true,
+    evidence: [],
+    evidenceIds: [evidenceId],
+    unknowns: [],
+    nextStep: null,
+  },
 };
 
 test('bounded review preserves gap-free serialized source ranges and supplies all chunk notes to synthesis', async () => {
@@ -100,10 +108,10 @@ test('bounded review preserves gap-free serialized source ranges and supplies al
     expect(range.content.length).toBeLessThanOrEqual(80_000);
     if (index > 0) expect(range.offset).toBe(ranges[index - 1]!.endOffset);
   }
-  expect(result.detail).toContain('10:28');
+  expect(result.summary).toContain('10:56');
 });
 
-test('an invalid intermediate review stops coverage and withholds unchecked procedures', async () => {
+test('an invalid intermediate review stops coverage and withholds the recovery claim', async () => {
   let calls = 0;
   const result = await reviewInvestigation(
     makeFakeGenerator(() => {
@@ -122,11 +130,11 @@ test('an invalid intermediate review stops coverage and withholds unchecked proc
   );
   expect(calls).toBe(2);
   expect(result).toMatchObject({ outcome: 'inconclusive', confidence: 0 });
-  expect(result.unknowns?.at(-1)).toMatchObject({
+  expect(result.recovery).toMatchObject({ outcome: 'needs_human', recovered: false });
+  expect(result.recovery?.questions?.[0]).toMatchObject({
     category: 'partial_evidence',
     question: expect.stringMatching(/invalid/i),
   });
-  expect(result.detail).not.toContain('Unverified remedy');
 });
 
 test('covers a large Kubernetes pod inventory without dropping nested status fields', async () => {

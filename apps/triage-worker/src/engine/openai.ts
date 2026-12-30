@@ -283,6 +283,7 @@ export function makeOpenAIEngine(
         readEvidence: runtime.readEvidence,
         terminals: [...INVESTIGATE_TERMINALS],
         signal: runtime.signal,
+        shortCheck: runtime.shortCheck,
       });
     },
     resume(input: ResumeInput, runtime: TriageRuntime) {

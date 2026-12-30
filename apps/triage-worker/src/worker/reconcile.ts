@@ -65,6 +65,10 @@ export async function reconcileAssessmentInput(
     fence: newest.id,
     result: {
       ...result,
+      // The notice below replaces the conclusion, so the run must never be quoted or compared against.
+      withdrawn: true,
+      // The match predates the responder's message, so the finding must not assert it.
+      ...(result.review ? { review: { ...result.review, earlierEpisodeOf: undefined } } : {}),
       outcome: 'inconclusive',
       disposition: undefined,
       summary:

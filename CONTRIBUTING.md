@@ -33,6 +33,8 @@
 | `bun run ci:container` | Production image builds and passes its smoke test. |
 <!-- END generated:ci-gates -->
 
+- A change to an investigation prompt, a conclusion gate, the evidence review or the model setting is measured, not assumed. State the replay score before and after it in the merge request, as [Measuring a model, prompt or gate change](docs/operate/triage.md#measuring-a-model-prompt-or-gate-change) describes. One synthetic alert shows that the change runs, not that conclusions got better.
+
 ## Commits
 
 [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): summary`.
