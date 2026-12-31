@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.2.0](https://github.com/chrisleekr/sre-platform/compare/sre-platform-v1.1.0...sre-platform-v1.2.0) (2026-12-30)
+
+
+### Features
+
+* **connectors:** explain refused requests and widen Kubernetes evidence ([#73](https://github.com/chrisleekr/sre-platform/issues/73)) ([8abdc48](https://github.com/chrisleekr/sre-platform/commit/8abdc48baec3d2d8dcbcf5208d6cca7774e2e88c))
+* **slack:** keep one status post per incident, list open questions ([#75](https://github.com/chrisleekr/sre-platform/issues/75)) ([f5a15a9](https://github.com/chrisleekr/sre-platform/commit/f5a15a9a766fa751a0f847c96dc787f3a32cdcf9))
+* **triage:** check repeat alerts first and close evidence gaps ([#74](https://github.com/chrisleekr/sre-platform/issues/74)) ([be52351](https://github.com/chrisleekr/sre-platform/commit/be52351d3e454df0a2a33a06b0ad4141411aaf33))
+
+
+### Bug Fixes
+
+* keep length cuts from splitting a character ([#79](https://github.com/chrisleekr/sre-platform/issues/79)) ([573db10](https://github.com/chrisleekr/sre-platform/commit/573db10d909f661f89042c3774db8f23a98ed7e4))
+* keep unstorable characters from losing evidence and incidents ([#80](https://github.com/chrisleekr/sre-platform/issues/80)) ([db743cb](https://github.com/chrisleekr/sre-platform/commit/db743cb0cbf2041205ff1b50dafb392f5d8182cc))
+
 ## [1.1.0](https://github.com/chrisleekr/sre-platform/compare/sre-platform-v1.0.0...sre-platform-v1.1.0) (2026-12-22)
 
 
